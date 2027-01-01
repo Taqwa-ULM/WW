@@ -247,6 +247,24 @@
         /* Glow Fase */
         .phase-night-glow { box-shadow: 0 0 30px rgba(79, 70, 229, 0.22); }
         .phase-day-glow { box-shadow: 0 0 30px rgba(245, 158, 11, 0.24); }
+
+        /* Animasi Indikator Voice Speaking */
+        @keyframes voiceRingPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65); }
+            50% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+        }
+        @keyframes voiceRingRed {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+        }
+        .voice-speaking {
+            animation: voiceRingPulse 1.1s ease-out infinite;
+            border-color: #34d399 !important;
+        }
+        .voice-speaking-wolf {
+            animation: voiceRingRed 1.1s ease-out infinite;
+            border-color: #ef4444 !important;
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-amber-200">
@@ -929,6 +947,35 @@
                 </div>
             </header>
 
+            <!-- REALTIME VOICE BAR (WEBRTC AUDIO + ROUTING OTOMATIS SIANG/MALAM) -->
+            <div id="voice-bar" class="bg-slate-950/95 border-b border-slate-800/90 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-10">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <!-- Tombol Gabung / Keluar Voice -->
+                    <button id="btn-voice-join" onclick="toggleVoiceConnection()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-bold shadow transition active:scale-95">
+                        🎙️ <span id="btn-voice-join-label">Gabung Voice</span>
+                    </button>
+
+                    <!-- Tombol Mute / Unmute Mic -->
+                    <button id="btn-voice-mic" onclick="toggleVoiceMic()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
+                        <span id="btn-voice-mic-icon">🎤</span>
+                        <span id="btn-voice-mic-label">Mic Aktif</span>
+                    </button>
+
+                    <!-- Badge Status Routing Voice -->
+                    <div id="voice-status-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-900 border border-slate-800 text-slate-400 truncate max-w-[260px] sm:max-w-md">
+                        🎧 Voice Siap — Klik Gabung untuk ngobrol realtime
+                    </div>
+                </div>
+
+                <!-- Daftar Peserta yang Terhubung di Voice -->
+                <div id="voice-peers-strip" class="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5">
+                    <span class="text-[10px] text-slate-500">Belum ada yang di Voice</span>
+                </div>
+            </div>
+
+            <!-- Wadah Audio Stream WebRTC Tersembunyi -->
+            <div id="voice-audio-container" class="hidden"></div>
+
             <!-- Mobile Tab Switcher (Meja Game vs Live Chat) -->
             <div class="lg:hidden grid grid-cols-2 bg-slate-900 border-b border-slate-800 shrink-0">
                 <button id="mobile-tab-game" onclick="switchMobileTab('game')" class="py-2.5 text-xs font-bold uppercase tracking-wider text-amber-400 border-b-2 border-amber-400 transition">
@@ -1006,7 +1053,41 @@
                             </div>
 
                             <!-- PANEL MONITORING AKSI MALAM REALTIME (Hanya muncul saat Fase Malam) -->
-                            <div id="mod-night-actions-panel" class="hidden mb-4 p-4 rounded-xl bg-indigo-950/35 border border-indigo-700/50 space-y-2.5">
+                            <div id="mod-night-actions-panel" class="hidden mb-4 p-4 rounded-xl bg-indigo-950/35 border border-indigo-700/50 space-y-3.5">
+                                <!-- KONTROL GILIRAN MALAM (HAK ISTIMEWA MODERATOR) -->
+                                <div class="p-3.5 rounded-xl bg-slate-950/90 border border-amber-700/40 space-y-2.5">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <h4 class="font-gothic text-xs sm:text-sm font-bold text-amber-300 flex items-center gap-1.5">
+                                            <span>👑</span> Hak Istimewa Moderator — Tentukan Giliran Malam
+                                        </h4>
+                                        <span id="mod-current-turn-badge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-950 text-indigo-200 border border-indigo-700">
+                                            Giliran: Semua Tidur
+                                        </span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 leading-snug">
+                                        Pilih role mana yang bangun duluan. Saat <strong>Giliran Werewolf</strong>, voice WW otomatis terbuka (Villager & role baik tetap hening dan tidak bisa mendengar).
+                                    </p>
+                                    <div id="mod-turn-buttons" class="flex flex-wrap gap-1.5">
+                                        <!-- Dirender dinamis oleh JS -->
+                                    </div>
+
+                                    <!-- KONTROL KONTEKS SUARA MODERATOR (KHUSUS SAAT WW TURN / MALAM) -->
+                                    <div id="mod-voice-target-box" class="hidden pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                                        <div class="text-[11px] text-slate-300">
+                                            <strong class="text-amber-300">🎙️ Konteks Suara Moderator:</strong>
+                                            <span id="mod-voice-target-desc">Hanya Werewolf & Moderator yang mendengar kamu (Villager tidak dengar).</span>
+                                        </div>
+                                        <div class="flex gap-1.5 shrink-0">
+                                            <button id="btn-mod-voice-ww" onclick="setModVoiceTarget('werewolf')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-red-700 text-white border border-red-400 transition">
+                                                🐺 Khusus WW
+                                            </button>
+                                            <button id="btn-mod-voice-all" onclick="setModVoiceTarget('all')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">
+                                                📢 Ke Semua Warga
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <div class="flex items-center justify-between gap-2">
                                     <h4 class="font-gothic text-xs sm:text-sm font-bold text-indigo-300 flex items-center gap-1.5">
                                         <span>🌙</span> Pantauan Aksi Malam Realtime
@@ -1225,7 +1306,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, initializeFirestore, doc, setDoc, getDoc, updateDoc, deleteField, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, initializeFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, deleteField, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         /* =================================================================
            1. DEFINISI LENGKAP 12 ROLE PEMAIN + 1 KARTU MODERATOR
@@ -1602,6 +1683,40 @@
         let lastKnownAlive = true;
         let lastChatCount = 0;
         let lastSeenElimEventId = null;
+
+        // State Mode Voice (WebRTC Mesh via Firestore Signaling)
+        const RTC_CONFIG = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+                { urls: 'stun:stun2.l.google.com:19302' }
+            ]
+        };
+        const NIGHT_TURNS = [
+            { id: 'all_sleep', label: '😴 Semua Tidur', roleReq: null },
+            { id: 'werewolf', label: '🐺 Werewolf', roleReq: 'werewolf' },
+            { id: 'seer', label: '🔮 Seer', roleReq: 'seer' },
+            { id: 'witch', label: '🧪 Witch', roleReq: 'witch' },
+            { id: 'bodyguard', label: '🛡️ Bodyguard', roleReq: 'bodyguard' },
+            { id: 'spellcaster', label: '🤫 Spellcaster', roleReq: 'spellcaster' },
+            { id: 'cupid', label: '💘 Cupid', roleReq: 'cupid' },
+            { id: 'doppelganger', label: '🪞 Doppelgänger', roleReq: 'doppelganger' },
+            { id: 'free', label: '⚡ Semua Aktif', roleReq: null }
+        ];
+
+        let isInVoice = false;
+        let isListenOnly = false;
+        let voiceSelfMuted = false;
+        let localVoiceStream = null;
+        let peerConnections = {};       // peerId -> RTCPeerConnection
+        let remoteAudioEls = {};        // peerId -> HTMLAudioElement
+        let pendingIceCandidates = {};  // peerId -> RTCIceCandidateInit[]
+        let processedSignalIds = new Set();
+        let unsubVoiceSignals = null;
+        let voiceAudioCtx = null;
+        let audioAnalysers = {};        // uid -> { analyser, dataArr, source }
+        let speakingMap = {};           // uid -> boolean
+        let voiceMeterInterval = null;
 
         const $ = (id) => document.getElementById(id);
 
@@ -2094,6 +2209,11 @@
             return collection(db, 'artifacts', appId, 'public', 'data', 'ww_chats');
         }
 
+        function getVoiceSignalsRef() {
+            // RULE 1: Strict Path untuk signaling WebRTC
+            return collection(db, 'artifacts', appId, 'public', 'data', 'ww_voice_signals');
+        }
+
         window.handleCreateRoom = async function() {
             clearLobbyError();
             if (!currentUser || !db) {
@@ -2125,6 +2245,8 @@
                     code: roomCode,
                     phase: 'lobby',
                     round: 1,
+                    nightTurn: 'all_sleep',
+                    modVoiceTarget: 'all',
                     createdAt: Date.now(),
                     autoAnnounceElimination: true,
                     wolvesSickRound: null,
@@ -2142,6 +2264,8 @@
                             alive: true,
                             muted: false,
                             linked: false,
+                            inVoice: false,
+                            selfMuted: false,
                             joinedAt: Date.now()
                         }
                     }
@@ -2221,6 +2345,8 @@
                             alive: true,
                             muted: false,
                             linked: false,
+                            inVoice: false,
+                            selfMuted: false,
                             joinedAt: Date.now()
                         }
                     });
@@ -2374,6 +2500,31 @@
                 },
                 (err) => console.error("Chat snapshot error:", err)
             );
+
+            // Subscribe Realtime Voice Signaling (RULE 2: simple collection query, filter in JS)
+            if (unsubVoiceSignals) unsubVoiceSignals();
+            processedSignalIds.clear();
+            unsubVoiceSignals = onSnapshot(
+                getVoiceSignalsRef(),
+                (snapshot) => {
+                    if (!isInVoice || !currentUser || !currentRoomCode) return;
+                    const now = Date.now();
+                    snapshot.forEach(docSnap => {
+                        if (processedSignalIds.has(docSnap.id)) return;
+                        const sig = docSnap.data();
+                        if (sig.roomCode !== currentRoomCode || sig.to !== currentUser.uid) return;
+                        processedSignalIds.add(docSnap.id);
+
+                        // Abaikan & bersihkan sinyal basi (> 60 detik)
+                        if (sig.createdAt && now - sig.createdAt > 60000) {
+                            deleteDoc(docSnap.ref).catch(() => {});
+                            return;
+                        }
+                        handleIncomingVoiceSignal(sig, docSnap.ref);
+                    });
+                },
+                (err) => console.error("Voice signal snapshot error:", err)
+            );
         }
 
         window.confirmLeaveRoom = function() {
@@ -2396,10 +2547,13 @@
         };
 
         function leaveRoomLocal() {
+            cleanupVoiceLocal(false);
             if (unsubRoom) unsubRoom();
             if (unsubChats) unsubChats();
+            if (unsubVoiceSignals) unsubVoiceSignals();
             unsubRoom = null;
             unsubChats = null;
+            unsubVoiceSignals = null;
             currentRoomCode = null;
             currentRoomData = null;
             allRoomChats = [];
@@ -2635,6 +2789,9 @@
             }
 
             updateChatPermissions(me);
+            syncVoicePeers();
+            syncVoicePermissions();
+            renderVoiceBar();
         }
 
         function renderModeratorPanel(players, mods) {
@@ -2662,6 +2819,60 @@
 
             // Render Pantauan Aksi Malam Realtime untuk Moderator
             if (isNight) {
+                // Render Kontrol Giliran Malam (Hak Istimewa Moderator)
+                const activeTurn = currentRoomData.nightTurn || 'all_sleep';
+                const currentTurnMeta = NIGHT_TURNS.find(t => t.id === activeTurn) || NIGHT_TURNS[0];
+                if ($('mod-current-turn-badge')) {
+                    $('mod-current-turn-badge').textContent = `Giliran: ${currentTurnMeta.label}`;
+                }
+
+                // Hitung role apa saja yang ada & masih hidup di room
+                const roleAliveCount = {};
+                players.forEach(p => {
+                    if (p.role && p.alive) roleAliveCount[p.role] = (roleAliveCount[p.role] || 0) + 1;
+                });
+
+                if ($('mod-turn-buttons')) {
+                    $('mod-turn-buttons').innerHTML = NIGHT_TURNS.map(t => {
+                        const isActive = activeTurn === t.id;
+                        const count = t.roleReq ? (roleAliveCount[t.roleReq] || 0) : null;
+                        const countTag = count !== null
+                            ? `<span class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] ${count > 0 ? 'bg-black/30 text-white' : 'bg-slate-900/60 text-slate-500'}">${count}</span>`
+                            : '';
+                        const activeStyle = t.id === 'werewolf'
+                            ? 'bg-red-700 border-red-400 text-white shadow-lg shadow-red-950/60'
+                            : 'bg-amber-500 border-amber-300 text-slate-950 shadow-lg';
+                        const idleStyle = (count === 0)
+                            ? 'bg-slate-900/60 border-slate-800 text-slate-500 hover:text-slate-300'
+                            : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800';
+                        return `
+                            <button onclick="setNightTurn('${t.id}')" class="px-2.5 py-1.5 rounded-xl border text-xs font-bold transition flex items-center ${isActive ? activeStyle : idleStyle}">
+                                ${t.label}${countTag}
+                            </button>
+                        `;
+                    }).join('');
+                }
+
+                // Kontrol Target Suara Moderator (khusus aktif saat WW Turn / Free)
+                const showModVoiceSwitch = (activeTurn === 'werewolf' || activeTurn === 'free');
+                const modVoiceBox = $('mod-voice-target-box');
+                if (modVoiceBox) {
+                    modVoiceBox.classList.toggle('hidden', !showModVoiceSwitch);
+                    if (showModVoiceSwitch) {
+                        const target = currentRoomData.modVoiceTarget || 'werewolf';
+                        const isWWOnly = target === 'werewolf';
+                        $('btn-mod-voice-ww').className = isWWOnly
+                            ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-red-700 text-white border border-red-400 shadow transition'
+                            : 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-red-300 border border-slate-700 hover:bg-slate-700 transition';
+                        $('btn-mod-voice-all').className = !isWWOnly
+                            ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950 border border-amber-300 shadow transition'
+                            : 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition';
+                        $('mod-voice-target-desc').textContent = isWWOnly
+                            ? 'Diskusi rahasia: Hanya Werewolf & Moderator yang mendengar suaramu (Villager tidak dengar).'
+                            : 'Siaran Desa: Semua pemain (termasuk Villager) mendengar suaramu.';
+                    }
+                }
+
                 const na = currentRoomData.nightActions || {};
                 const getName = (uid) => currentRoomData.participants?.[uid]?.name || '—';
                 const wolfVotes = na.wolfVotes || {};
@@ -3004,32 +3215,59 @@
             }
 
             const role = me.role;
+            const nightTurn = currentRoomData.nightTurn || 'all_sleep';
+
+            // Cek hak istimewa Moderator: hanya role yang sedang mendapat giliran (atau mode 'free') yang bisa beraksi!
+            const isMyTurn = (nightTurn === 'free') || (nightTurn === role);
+            if (!isMyTurn) {
+                panel.classList.remove('hidden');
+                panel.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="font-gothic font-bold text-sm sm:text-base text-indigo-300 flex items-center gap-2">
+                            <span>🌙</span> Desa Tertidur — Menunggu Giliran Moderator
+                        </div>
+                        <span class="text-[10px] px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-slate-400">🔇 Mic Auto-Silent</span>
+                    </div>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Dengarkan arahan suara dari Moderator. Panel aksimu akan terbuka otomatis begitu Moderator memilih giliran role kamu.
+                    </p>
+                `;
+                return;
+            }
 
             // 2. WEREWOLF: Pilih target untuk dimakan malam ini
             if (role === 'werewolf') {
                 const wolvesSick = currentRoomData.wolvesSickRound === round;
                 const myVote = na.wolfVotes?.[me.id] || null;
                 const targets = alivePlayers.filter(p => p.role !== 'werewolf');
+                const voteCounts = {};
+                Object.values(na.wolfVotes || {}).forEach(tId => {
+                    if (tId) voteCounts[tId] = (voteCounts[tId] || 0) + 1;
+                });
+
                 panel.classList.remove('hidden');
                 panel.innerHTML = `
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="font-gothic font-bold text-sm sm:text-base text-red-400">🐺 Aksi Malam Werewolf — Pilih Mangsa</div>
-                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-red-950 text-red-300 border border-red-800">Malam #${round}</span>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="font-gothic font-bold text-sm sm:text-base text-red-400">🐺 Giliran Werewolf — Pilih Mangsa</div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-bold">🎙️ Voice WW Aktif (Villager Tak Dengar)</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-red-950 text-red-300 border border-red-800">Malam #${round}</span>
+                        </div>
                     </div>
                     ${wolvesSick ? `
-                        <div class="p-3 rounded-xl bg-amber-950/50 border border-amber-700/60 text-xs text-amber-200">
-                            🦠 Kalian terkena penyakit dari <strong>Diseased</strong> kemarin malam! Malam ini Werewolf tidak bisa memakan siapa pun.
+                        <div class="p-3.5 rounded-xl bg-amber-950/50 border border-amber-700/60 text-xs text-amber-200">
+                            🦠 <strong>Terkena Efek Diseased!</strong> Semalam kalian memakan Diseased, jadi malam ini Werewolf tidak bisa mengeliminasi siapa pun.
                         </div>
                     ` : `
-                        <p class="text-xs text-slate-300">Pilih 1 warga untuk dimakan malam ini. Korban akan otomatis tereliminasi saat Moderator menekan <strong>Terbit Siang</strong>.</p>
+                        <p class="text-xs text-slate-300">Diskusikan lewat Voice/Chat rahasia Werewolf lalu klik nama mangsa. Korban otomatis tereliminasi saat Moderator menerbitkan siang:</p>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                             ${targets.map(p => {
                                 const selected = myVote === p.id;
-                                const voterCount = Object.values(na.wolfVotes || {}).filter(v => v === p.id).length;
+                                const count = voteCounts[p.id] || 0;
                                 return `
-                                    <button onclick="submitNightAction('wolfVote', '${p.id}')" class="px-3 py-2.5 rounded-xl border text-xs font-bold transition flex items-center justify-between gap-1 ${selected ? 'bg-red-700 border-red-400 text-white shadow-lg' : 'bg-slate-950/80 hover:bg-red-950/60 border-slate-700 text-slate-200'}">
+                                    <button onclick="submitNightAction('wolfVote', '${p.id}')" class="px-3 py-2.5 rounded-xl border text-xs font-bold transition flex items-center justify-between gap-1 ${selected ? 'bg-red-700 border-red-400 text-white shadow-lg shadow-red-950/60' : 'bg-slate-950/80 hover:bg-red-950/60 border-slate-700 text-slate-200'}">
                                         <span class="truncate">🩸 ${escapeHtml(p.name)}</span>
-                                        ${voterCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-black/40 text-[10px]">${voterCount}</span>` : ''}
+                                        ${count > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] text-red-200 shrink-0">${count}</span>` : ''}
                                     </button>
                                 `;
                             }).join('')}
@@ -3043,23 +3281,30 @@
             if (role === 'seer') {
                 const myCheck = na.seerChecks?.[me.id] || null;
                 panel.classList.remove('hidden');
+
                 if (myCheck) {
                     const targetName = currentRoomData.participants?.[myCheck.targetId]?.name || 'Pemain';
-                    const isWolf = myCheck.result === 'WEREWOLF';
+                    const isWolfResult = myCheck.result === 'WEREWOLF';
                     panel.innerHTML = `
-                        <div class="font-gothic font-bold text-sm sm:text-base text-sky-400">🔮 Hasil Terawangan Seer (Malam #${round})</div>
-                        <div class="p-4 rounded-2xl border ${isWolf ? 'bg-red-950/60 border-red-600' : 'bg-blue-950/60 border-blue-600'} text-center">
-                            <div class="text-xs text-slate-300">Aura dari <strong class="text-white">${escapeHtml(targetName)}</strong> terlihat sebagai:</div>
-                            <div class="mt-2 font-gothic text-2xl font-extrabold tracking-widest ${isWolf ? 'text-red-300' : 'text-sky-300'}">
-                                ${isWolf ? '🐺 WEREWOLF' : '🏘️ VILLAGER'}
-                            </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="font-gothic font-bold text-sm sm:text-base text-sky-300">🔮 Hasil Terawangan Seer</div>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700">🤫 Voice Auto-Silent</span>
                         </div>
-                        <p class="text-[11px] text-slate-400">Kamu sudah menggunakan terawangan untuk malam ini. Tunggu Moderator menerbitkan siang.</p>
+                        <div class="p-4 rounded-xl border text-center ${isWolfResult ? 'bg-red-950/60 border-red-600/80' : 'bg-blue-950/60 border-blue-600/80'}">
+                            <div class="text-xs text-slate-300 mb-1">Identitas <strong class="text-white">${escapeHtml(targetName)}</strong> terlihat sebagai:</div>
+                            <div class="font-gothic text-2xl font-extrabold tracking-widest ${isWolfResult ? 'text-red-300' : 'text-sky-300'}">
+                                ${isWolfResult ? '🐺 WEREWOLF' : '🏘️ VILLAGER'}
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-1.5">Kamu sudah menggunakan terawangan untuk Malam #${round}.</p>
+                        </div>
                     `;
                 } else {
                     panel.innerHTML = `
-                        <div class="font-gothic font-bold text-sm sm:text-base text-sky-400">🔮 Aksi Malam Seer — Terawang Pemain</div>
-                        <p class="text-xs text-slate-300">Pilih 1 pemain untuk langsung mengetahui apakah dia <strong>Werewolf</strong> atau <strong>Villager</strong> (1x per malam):</p>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="font-gothic font-bold text-sm sm:text-base text-sky-300">🔮 Giliran Seer — Terawang 1 Pemain</div>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700">🤫 Voice Auto-Silent</span>
+                        </div>
+                        <p class="text-xs text-slate-300">Pilih 1 pemain untuk mengetahui apakah dia <strong>WEREWOLF</strong> atau <strong>VILLAGER</strong> (1x per malam):</p>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                             ${otherAlive.map(p => `
                                 <button onclick="submitNightAction('seerCheck', '${p.id}')" class="px-3 py-2.5 rounded-xl bg-slate-950/80 hover:bg-sky-900/70 border border-slate-700 hover:border-sky-400 text-slate-200 text-xs font-bold transition truncate text-left">
@@ -3072,62 +3317,86 @@
                 return;
             }
 
-            // 4. BODYGUARD: Pilih 1 pemain untuk dilindungi malam ini
-            if (role === 'bodyguard') {
-                const myTarget = na.bodyguardTarget?.[me.id] || null;
+            // 4. WITCH: Ramuan Penyelamat (1x/game) & Ramuan Racun (1x/game)
+            if (role === 'witch') {
+                const saveUsed = !!used.witchSave?.[me.id];
+                const killUsed = !!used.witchKill?.[me.id];
+                const wolvesSick = currentRoomData.wolvesSickRound === round;
+                const wolfTargetId = wolvesSick ? null : getConsensusWolfTarget(na.wolfVotes);
+                const wolfVictimName = wolfTargetId ? (currentRoomData.participants?.[wolfTargetId]?.name || 'Seseorang') : null;
+                const isSavingTonight = !!na.witchSave;
+                const poisonTargetId = na.witchKillTarget || null;
+
                 panel.classList.remove('hidden');
                 panel.innerHTML = `
-                    <div class="font-gothic font-bold text-sm sm:text-base text-purple-400">🛡️ Aksi Malam Bodyguard — Lindungi Pemain</div>
-                    <p class="text-xs text-slate-300">Pilih 1 pemain yang kebal dari serangan Werewolf malam ini:</p>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="font-gothic font-bold text-sm sm:text-base text-emerald-400">🧪 Giliran Witch — Ramuan Malam</div>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700">🤫 Voice Auto-Silent</span>
+                    </div>
+
+                    <!-- Ramuan Penyelamat -->
+                    <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-emerald-300">💚 Ramuan Penyelamat (1x per game)</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full ${saveUsed ? 'bg-slate-800 text-slate-500' : 'bg-emerald-950 text-emerald-300 border border-emerald-700'}">${saveUsed ? 'Sudah Terpakai' : 'Tersedia'}</span>
+                        </div>
+                        ${saveUsed ? `
+                            <p class="text-[11px] text-slate-500">Ramuan penyelamatmu sudah habis digunakan di malam sebelumnya.</p>
+                        ` : (wolfVictimName ? `
+                            <p class="text-xs text-slate-300">Korban serangan Werewolf malam ini: <strong class="text-red-300">${escapeHtml(wolfVictimName)}</strong>.</p>
+                            <button onclick="submitNightAction('witchSave', '${wolfTargetId}')" class="w-full py-2 rounded-xl border text-xs font-bold transition ${isSavingTonight ? 'bg-emerald-600 border-emerald-300 text-slate-950' : 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-700 text-emerald-200'}">
+                                ${isSavingTonight ? '✅ Menyelamatkan ' + escapeHtml(wolfVictimName) + ' (Klik untuk Batal)' : '✨ Gunakan Ramuan untuk Selamatkan ' + escapeHtml(wolfVictimName)}
+                            </button>
+                        ` : `
+                            <p class="text-[11px] text-slate-400">Belum ada target Werewolf yang dipilih malam ini (tunggu Werewolf memilih dulu).</p>
+                        `)}
+                    </div>
+
+                    <!-- Ramuan Racun -->
+                    <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-rose-300">☠️ Ramuan Racun (1x per game)</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full ${killUsed ? 'bg-slate-800 text-slate-500' : 'bg-rose-950 text-rose-300 border border-rose-700'}">${killUsed ? 'Sudah Terpakai' : 'Tersedia'}</span>
+                        </div>
+                        ${killUsed ? `
+                            <p class="text-[11px] text-slate-500">Ramuan racunmu sudah habis digunakan di malam sebelumnya.</p>
+                        ` : `
+                            <p class="text-[11px] text-slate-400">Opsional — klik 1 pemain untuk meracunnya malam ini (klik lagi untuk membatalkan):</p>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                ${otherAlive.map(p => {
+                                    const selected = poisonTargetId === p.id;
+                                    return `
+                                        <button onclick="submitNightAction('witchKill', '${p.id}')" class="px-3 py-2 rounded-xl border text-xs font-bold transition truncate text-left ${selected ? 'bg-rose-700 border-rose-400 text-white' : 'bg-slate-900 hover:bg-rose-950/60 border-slate-700 text-slate-200'}">
+                                            ☠️ ${escapeHtml(p.name)}
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        `}
+                    </div>
+                `;
+                return;
+            }
+
+            // 5. BODYGUARD: Pilih 1 pemain untuk dilindungi malam ini
+            if (role === 'bodyguard') {
+                const selectedId = na.bodyguardTarget?.[me.id] || null;
+                panel.classList.remove('hidden');
+                panel.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="font-gothic font-bold text-sm sm:text-base text-purple-300">🛡️ Giliran Bodyguard — Lindungi Pemain</div>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700">🤫 Voice Auto-Silent</span>
+                    </div>
+                    <p class="text-xs text-slate-300">Pilih 1 pemain (boleh dirimu sendiri) agar kebal dari serangan Werewolf malam ini:</p>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         ${alivePlayers.map(p => {
-                            const selected = myTarget === p.id;
+                            const selected = selectedId === p.id;
                             return `
                                 <button onclick="submitNightAction('bodyguard', '${p.id}')" class="px-3 py-2.5 rounded-xl border text-xs font-bold transition truncate text-left ${selected ? 'bg-purple-700 border-purple-400 text-white shadow-lg' : 'bg-slate-950/80 hover:bg-purple-950/60 border-slate-700 text-slate-200'}">
                                     🛡️ ${escapeHtml(p.name)} ${p.id === me.id ? '(Diri Sendiri)' : ''}
                                 </button>
                             `;
                         }).join('')}
-                    </div>
-                `;
-                return;
-            }
-
-            // 5. WITCH: Lihat korban Werewolf & pilih Ramuan Selamatkan / Racun (masing-masing 1x per game)
-            if (role === 'witch') {
-                const saveUsedBefore = !!used.witchSave?.[me.id];
-                const killUsedBefore = !!used.witchKill?.[me.id];
-                const wolvesSick = currentRoomData.wolvesSickRound === round;
-                const wolfTargetId = wolvesSick ? null : getConsensusWolfTarget(na.wolfVotes);
-                const wolfTargetName = wolfTargetId ? (currentRoomData.participants?.[wolfTargetId]?.name || 'Seseorang') : null;
-
-                panel.classList.remove('hidden');
-                panel.innerHTML = `
-                    <div class="font-gothic font-bold text-sm sm:text-base text-emerald-400">🧪 Aksi Malam Witch — Ramuan Sihir</div>
-                    <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 text-xs space-y-2">
-                        <div class="text-slate-300">
-                            Target Werewolf malam ini: ${wolfTargetName ? `<strong class="text-red-400">${escapeHtml(wolfTargetName)}</strong>` : '<span class="text-slate-500">Belum ada / Werewolf belum memilih</span>'}
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <button onclick="submitNightAction('witchSave', true)" ${saveUsedBefore || !wolfTargetId ? 'disabled' : ''} class="px-3 py-2 rounded-xl text-xs font-bold transition border ${na.witchSave ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-700 text-emerald-200'} disabled:opacity-40 disabled:cursor-not-allowed">
-                                ${saveUsedBefore ? '🧪 Penyelamat Sudah Terpakai' : (na.witchSave ? '✅ Akan Diselamatkan Malam Ini (Klik batal)' : '🧪 Gunakan Ramuan Penyelamat (1x)')}
-                            </button>
-                        </div>
-                    </div>
-                    <div class="space-y-2">
-                        <div class="text-xs text-slate-300 font-semibold">☠️ Ramuan Racun (1x per game) ${killUsedBefore ? '— <span class="text-slate-500">Sudah Terpakai</span>' : ''}:</div>
-                        ${!killUsedBefore ? `
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                                ${otherAlive.map(p => {
-                                    const selected = na.witchKillTarget === p.id;
-                                    return `
-                                        <button onclick="submitNightAction('witchKill', '${p.id}')" class="px-3 py-2 rounded-xl border text-xs font-bold transition truncate text-left ${selected ? 'bg-rose-700 border-rose-400 text-white' : 'bg-slate-950/80 hover:bg-rose-950/60 border-slate-700 text-slate-200'}">
-                                            ☠️ ${escapeHtml(p.name)}
-                                        </button>
-                                    `;
-                                }).join('')}
-                            </div>
-                        ` : ''}
                     </div>
                 `;
                 return;
@@ -3448,6 +3717,8 @@
             const updates = {
                 phase: 'night',
                 round: 1,
+                nightTurn: 'all_sleep',
+                modVoiceTarget: 'all',
                 wolvesSickRound: null,
                 nightActions: {},
                 usedAbilities: { witchSave: {}, witchKill: {} },
@@ -3485,6 +3756,8 @@
                     const updates = {
                         phase: 'day',
                         round: currentRound,
+                        nightTurn: 'all_sleep',
+                        modVoiceTarget: 'all',
                         nightActions: {}
                     };
 
@@ -3609,15 +3882,60 @@
                 await updateDoc(getRoomDocRef(currentRoomCode), {
                     phase: newPhase,
                     round: nextRound,
+                    nightTurn: 'all_sleep',
+                    modVoiceTarget: 'all',
                     nightActions: {}
                 });
                 const msg = newPhase === 'night'
-                    ? `🌙 Malam ke-${nextRound} tiba. Semua warga harap menutup mata. Role malam silakan memilih target di layar masing-masing!`
-                    : `☀️ Matahari terbit! Siang ke-${nextRound} dimulai. Saatnya berdiskusi!`;
+                    ? `🌙 Malam ke-${nextRound} tiba. Semua warga harap menutup mata (Voice auto-silent). Moderator silakan tentukan giliran malam!`
+                    : `☀️ Matahari terbit! Siang ke-${nextRound} dimulai. Voice semua warga dibuka — saatnya berdiskusi!`;
                 await postSystemChat(currentRoomCode, msg);
             } catch (e) {
                 console.error(e);
                 showToast("Gagal mengubah fase.", "error");
+            }
+        };
+
+        // HAK ISTIMEWA MODERATOR: MENENTUKAN GILIRAN MALAM & KONTEKS SUARA MODERATOR
+        window.setNightTurn = async function(turnId) {
+            if (!currentRoomCode || !currentRoomData || !db) return;
+            if (currentRoomData.phase !== 'night') return;
+
+            const updates = {
+                nightTurn: turnId,
+                // Saat giliran WW, otomatis ubah suara Moderator ke 'werewolf' agar bisa diskusi rahasia dgn WW
+                // Saat giliran lain / semua tidur, kembalikan ke 'all' agar semua warga dengar narasi Moderator
+                modVoiceTarget: turnId === 'werewolf' ? 'werewolf' : 'all'
+            };
+
+            try {
+                await updateDoc(getRoomDocRef(currentRoomCode), updates);
+                const meta = NIGHT_TURNS.find(t => t.id === turnId);
+                showToast(
+                    turnId === 'werewolf'
+                        ? '🐺 Giliran Werewolf! Voice WW aktif & suara Moderator disetel khusus WW (Villager tidak dengar).'
+                        : `Giliran Malam diubah: ${meta ? meta.label : turnId}`,
+                    'info'
+                );
+            } catch (e) {
+                console.error(e);
+                showToast("Gagal mengubah giliran malam.", "error");
+            }
+        };
+
+        window.setModVoiceTarget = async function(target) {
+            if (!currentRoomCode || !currentRoomData || !db) return;
+            try {
+                await updateDoc(getRoomDocRef(currentRoomCode), { modVoiceTarget: target });
+                showToast(
+                    target === 'werewolf'
+                        ? '🐺 Suara Moderator: Khusus Werewolf (Villager tidak dengar).'
+                        : '📢 Suara Moderator: Terdengar oleh Semua Warga.',
+                    'info'
+                );
+            } catch (e) {
+                console.error(e);
+                showToast("Gagal mengubah target suara Moderator.", "error");
             }
         };
 
@@ -3631,6 +3949,8 @@
                         const updates = {
                             phase: 'lobby',
                             round: 1,
+                            nightTurn: 'all_sleep',
+                            modVoiceTarget: 'all',
                             wolvesSickRound: null,
                             nightActions: {},
                             usedAbilities: { witchSave: {}, witchKill: {} },
@@ -3879,6 +4199,561 @@
                     createdAt: Date.now()
                 });
             } catch (e) { console.error(e); }
+        }
+
+        /* =================================================================
+           9B. MODE VOICE REALTIME (WEBRTC MESH + ROUTING SIANG/MALAM/TURN)
+           ================================================================= */
+        function computeCanSpeak(participant, roomData) {
+            if (!participant || !roomData) return false;
+            const phase = roomData.phase || 'lobby';
+            const nightTurn = roomData.nightTurn || 'all_sleep';
+
+            // Moderator SELALU bisa berbicara di setiap fase
+            if (participant.isMod) return true;
+
+            // Di Lobby semua peserta bebas berbicara
+            if (phase === 'lobby') return true;
+
+            // Di Siang Hari: pemain hidup & tidak kena mantra bisu Spellcaster bisa berbicara
+            if (phase === 'day') {
+                return !!participant.alive && !participant.muted;
+            }
+
+            // Di Malam Hari:
+            // - Villager & semua role baik/netral AUTO-SILENT (meski sedang gilirannya melakukan aksi!)
+            // - Werewolf hidup HANYA bisa ngobrol saat WW Turn (atau mode 'free')
+            if (phase === 'night') {
+                if (participant.alive && participant.role === 'werewolf' && (nightTurn === 'werewolf' || nightTurn === 'free')) {
+                    return true;
+                }
+                return false;
+            }
+            return false;
+        }
+
+        function computeCanHear(listener, speaker, roomData) {
+            if (!listener || !speaker || !roomData) return false;
+            if (listener.id === speaker.id) return false;
+
+            // Jika pembicara tidak berhak bicara saat ini, blokir juga di sisi penerima (anti-bocor)
+            if (!computeCanSpeak(speaker, roomData)) return false;
+
+            const phase = roomData.phase || 'lobby';
+            const nightTurn = roomData.nightTurn || 'all_sleep';
+            const modVoiceTarget = roomData.modVoiceTarget || 'all';
+
+            // Di Lobby & Siang Hari: semua orang bisa mendengar siapa pun yang berbicara
+            if (phase === 'lobby' || phase === 'day') return true;
+
+            // Di Malam Hari:
+            if (speaker.isMod) {
+                // Konteks Moderator: saat WW Turn & mode 'werewolf', HANYA Werewolf & sesama Moderator yang dengar!
+                if ((nightTurn === 'werewolf' || nightTurn === 'free') && modVoiceTarget === 'werewolf') {
+                    return !!listener.isMod || (listener.role === 'werewolf' && !!listener.alive);
+                }
+                // Selain itu, SEMUA orang bisa mendengar suara Moderator
+                return true;
+            }
+
+            // Jika pembicara adalah Werewolf di malam hari: HANYA sesama Werewolf hidup & Moderator yang boleh dengar!
+            if (speaker.role === 'werewolf') {
+                return !!listener.isMod || (listener.role === 'werewolf' && !!listener.alive);
+            }
+
+            return false;
+        }
+
+        window.toggleVoiceConnection = async function() {
+            if (isInVoice) {
+                await cleanupVoiceLocal(true);
+                showToast('Kamu keluar dari Mode Voice.', 'info');
+            } else {
+                await joinVoiceChannel();
+            }
+        };
+
+        async function joinVoiceChannel() {
+            if (!currentRoomCode || !currentUser || !db) {
+                showToast('Masuk ke room terlebih dahulu untuk memakai Voice.', 'warn');
+                return;
+            }
+
+            const btn = $('btn-voice-join');
+            btn.disabled = true;
+
+            try {
+                isListenOnly = false;
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    try {
+                        localVoiceStream = await navigator.mediaDevices.getUserMedia({
+                            audio: {
+                                echoCancellation: true,
+                                noiseSuppression: true,
+                                autoGainControl: true
+                            },
+                            video: false
+                        });
+                    } catch (micErr) {
+                        console.warn('Mic tidak tersedia/ditolak, masuk mode Listen-Only:', micErr);
+                        localVoiceStream = null;
+                        isListenOnly = true;
+                        showToast('Mikrofon tidak diizinkan — bergabung dalam mode Dengar Saja (Listen-Only).', 'warn');
+                    }
+                } else {
+                    localVoiceStream = null;
+                    isListenOnly = true;
+                    showToast('Browser tidak mendukung akses mikrofon — mode Dengar Saja aktif.', 'warn');
+                }
+
+                isInVoice = true;
+                voiceSelfMuted = isListenOnly;
+
+                // Mulai monitor level audio (indikator sedang bicara)
+                initVoiceMeter();
+                if (localVoiceStream) attachStreamAnalyser(currentUser.uid, localVoiceStream);
+
+                // Tandai status inVoice di Firestore agar peer lain otomatis terhubung
+                await updateDoc(getRoomDocRef(currentRoomCode), {
+                    [`participants.${currentUser.uid}.inVoice`]: true,
+                    [`participants.${currentUser.uid}.selfMuted`]: voiceSelfMuted
+                });
+
+                syncVoicePermissions();
+                syncVoicePeers();
+                renderVoiceBar();
+                if (!isListenOnly) showToast('🎙️ Berhasil terhubung ke Mode Voice!', 'success');
+            } catch (err) {
+                console.error('Gagal bergabung Voice:', err);
+                showToast('Gagal mengaktifkan Mode Voice.', 'error');
+                await cleanupVoiceLocal(false);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function cleanupVoiceLocal(updateFirestore = true) {
+            isInVoice = false;
+            isListenOnly = false;
+            voiceSelfMuted = false;
+
+            // Tutup semua koneksi WebRTC
+            Object.keys(peerConnections).forEach(pid => closePeerConnection(pid));
+            peerConnections = {};
+            pendingIceCandidates = {};
+
+            // Hentikan stream mikrofon lokal
+            if (localVoiceStream) {
+                localVoiceStream.getTracks().forEach(t => t.stop());
+                localVoiceStream = null;
+            }
+
+            // Bersihkan audio meter
+            if (voiceMeterInterval) {
+                clearInterval(voiceMeterInterval);
+                voiceMeterInterval = null;
+            }
+            Object.keys(audioAnalysers).forEach(uid => {
+                try { audioAnalysers[uid]?.source?.disconnect(); } catch (e) {}
+            });
+            audioAnalysers = {};
+            speakingMap = {};
+
+            if (updateFirestore && currentRoomCode && currentUser && db && currentRoomData?.participants?.[currentUser.uid]) {
+                try {
+                    await updateDoc(getRoomDocRef(currentRoomCode), {
+                        [`participants.${currentUser.uid}.inVoice`]: false,
+                        [`participants.${currentUser.uid}.selfMuted`]: false
+                    });
+                } catch (e) { console.error(e); }
+            }
+
+            renderVoiceBar();
+        }
+
+        window.toggleVoiceMic = async function() {
+            if (!isInVoice || !currentRoomData || !currentUser) return;
+            if (isListenOnly) {
+                showToast('Kamu sedang dalam mode Dengar Saja (izin mikrofon tidak aktif).', 'warn');
+                return;
+            }
+            const me = currentRoomData.participants?.[currentUser.uid];
+            if (!computeCanSpeak(me, currentRoomData)) {
+                showToast('Mic sedang dikunci otomatis oleh aturan fase/giliran saat ini.', 'warn');
+                return;
+            }
+
+            voiceSelfMuted = !voiceSelfMuted;
+            syncVoicePermissions();
+            renderVoiceBar();
+
+            try {
+                await updateDoc(getRoomDocRef(currentRoomCode), {
+                    [`participants.${currentUser.uid}.selfMuted`]: voiceSelfMuted
+                });
+            } catch (e) { console.error(e); }
+        };
+
+        function syncVoicePeers() {
+            if (!isInVoice || !currentRoomData || !currentUser) return;
+            const participants = currentRoomData.participants || {};
+            const activeVoicePeerIds = new Set(
+                Object.values(participants)
+                    .filter(p => p.inVoice && p.id !== currentUser.uid)
+                    .map(p => p.id)
+            );
+
+            // Tutup koneksi peer yang sudah keluar dari Voice / Room
+            Object.keys(peerConnections).forEach(pid => {
+                if (!activeVoicePeerIds.has(pid)) closePeerConnection(pid);
+            });
+
+            // Buat koneksi baru ke peer Voice yang belum terhubung
+            activeVoicePeerIds.forEach(pid => {
+                if (!peerConnections[pid]) {
+                    // Aturan deterministik agar tidak tabrakan offer: UID lebih besar yang mengirim offer
+                    const shouldInitiate = currentUser.uid > pid;
+                    createPeerConnection(pid, shouldInitiate);
+                }
+            });
+        }
+
+        function createPeerConnection(peerId, shouldInitiate) {
+            if (peerConnections[peerId]) return peerConnections[peerId];
+
+            const pc = new RTCPeerConnection(RTC_CONFIG);
+            peerConnections[peerId] = pc;
+            pendingIceCandidates[peerId] = [];
+
+            // Lampirkan audio lokal atau transceiver recvonly (untuk Listen-Only)
+            if (localVoiceStream) {
+                localVoiceStream.getTracks().forEach(track => pc.addTrack(track, localVoiceStream));
+            } else {
+                pc.addTransceiver('audio', { direction: 'recvonly' });
+            }
+
+            // Terima audio stream dari peer
+            pc.ontrack = (event) => {
+                const remoteStream = event.streams && event.streams[0]
+                    ? event.streams[0]
+                    : new MediaStream([event.track]);
+                attachRemoteAudio(peerId, remoteStream);
+                attachStreamAnalyser(peerId, remoteStream);
+                syncVoicePermissions();
+            };
+
+            // Kirim ICE candidate lewat Firestore
+            pc.onicecandidate = (event) => {
+                if (event.candidate) {
+                    sendVoiceSignal(peerId, 'ice', event.candidate.toJSON());
+                }
+            };
+
+            pc.onconnectionstatechange = () => {
+                const st = pc.connectionState;
+                if (st === 'failed' || st === 'closed') {
+                    closePeerConnection(peerId);
+                }
+            };
+
+            if (shouldInitiate) {
+                pc.createOffer()
+                    .then(offer => pc.setLocalDescription(offer))
+                    .then(() => sendVoiceSignal(peerId, 'offer', pc.localDescription.toJSON()))
+                    .catch(err => console.error('Gagal membuat WebRTC offer:', err));
+            }
+
+            return pc;
+        }
+
+        async function handleIncomingVoiceSignal(sig, docRef) {
+            const peerId = sig.from;
+            try {
+                const payload = JSON.parse(sig.payload);
+
+                if (sig.type === 'offer') {
+                    // Jika sudah ada koneksi rusak, reset dulu
+                    if (peerConnections[peerId] && peerConnections[peerId].signalingState !== 'stable') {
+                        closePeerConnection(peerId);
+                    }
+                    const pc = createPeerConnection(peerId, false);
+                    await pc.setRemoteDescription(new RTCSessionDescription(payload));
+                    await flushPendingIce(peerId);
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    await sendVoiceSignal(peerId, 'answer', pc.localDescription.toJSON());
+                } else if (sig.type === 'answer') {
+                    const pc = peerConnections[peerId];
+                    if (pc && pc.signalingState === 'have-local-offer') {
+                        await pc.setRemoteDescription(new RTCSessionDescription(payload));
+                        await flushPendingIce(peerId);
+                    }
+                } else if (sig.type === 'ice') {
+                    const pc = peerConnections[peerId];
+                    if (pc && pc.remoteDescription && pc.remoteDescription.type) {
+                        await pc.addIceCandidate(new RTCIceCandidate(payload));
+                    } else {
+                        if (!pendingIceCandidates[peerId]) pendingIceCandidates[peerId] = [];
+                        pendingIceCandidates[peerId].push(payload);
+                    }
+                }
+            } catch (err) {
+                console.warn('Error memproses sinyal voice:', err);
+            } finally {
+                // Hapus dokumen sinyal yang sudah diproses agar Firestore tetap bersih
+                deleteDoc(docRef).catch(() => {});
+            }
+        }
+
+        async function flushPendingIce(peerId) {
+            const pc = peerConnections[peerId];
+            const queue = pendingIceCandidates[peerId] || [];
+            pendingIceCandidates[peerId] = [];
+            for (const cand of queue) {
+                try {
+                    if (pc && pc.remoteDescription) await pc.addIceCandidate(new RTCIceCandidate(cand));
+                } catch (e) { /* abaikan candidate tidak valid */ }
+            }
+        }
+
+        async function sendVoiceSignal(toUid, type, dataObj) {
+            if (!currentRoomCode || !currentUser || !db) return;
+            try {
+                await addDoc(getVoiceSignalsRef(), {
+                    roomCode: currentRoomCode,
+                    from: currentUser.uid,
+                    to: toUid,
+                    type: type,
+                    payload: JSON.stringify(dataObj),
+                    createdAt: Date.now()
+                });
+            } catch (e) { console.error('Gagal kirim sinyal voice:', e); }
+        }
+
+        function attachRemoteAudio(peerId, stream) {
+            let audioEl = remoteAudioEls[peerId];
+            if (!audioEl) {
+                audioEl = document.createElement('audio');
+                audioEl.autoplay = true;
+                audioEl.playsInline = true;
+                audioEl.id = `voice-audio-${peerId}`;
+                $('voice-audio-container').appendChild(audioEl);
+                remoteAudioEls[peerId] = audioEl;
+            }
+            audioEl.srcObject = stream;
+            audioEl.play().catch(() => {});
+        }
+
+        function closePeerConnection(peerId) {
+            const pc = peerConnections[peerId];
+            if (pc) {
+                try { pc.close(); } catch (e) {}
+                delete peerConnections[peerId];
+            }
+            const audioEl = remoteAudioEls[peerId];
+            if (audioEl) {
+                audioEl.srcObject = null;
+                audioEl.remove();
+                delete remoteAudioEls[peerId];
+            }
+            if (audioAnalysers[peerId]) {
+                try { audioAnalysers[peerId].source.disconnect(); } catch (e) {}
+                delete audioAnalysers[peerId];
+            }
+            delete speakingMap[peerId];
+            delete pendingIceCandidates[peerId];
+        }
+
+        function syncVoicePermissions() {
+            if (!currentRoomData || !currentUser) return;
+            const me = currentRoomData.participants?.[currentUser.uid];
+            if (!me) return;
+
+            // 1. Atur Mikrofon Lokal (Sender Side)
+            const allowedSpeak = computeCanSpeak(me, currentRoomData);
+            if (localVoiceStream) {
+                const shouldEnableTrack = isInVoice && allowedSpeak && !voiceSelfMuted;
+                localVoiceStream.getAudioTracks().forEach(track => {
+                    track.enabled = shouldEnableTrack;
+                });
+            }
+
+            // 2. Atur Siapa yang Boleh Didengar (Receiver Side — anti bocor antar kubu!)
+            Object.entries(remoteAudioEls).forEach(([peerId, audioEl]) => {
+                const peer = currentRoomData.participants?.[peerId];
+                const shouldHear = isInVoice && peer && computeCanHear(me, peer, currentRoomData);
+                audioEl.muted = !shouldHear;
+                audioEl.volume = shouldHear ? 1.0 : 0.0;
+                if (shouldHear && audioEl.paused) {
+                    audioEl.play().catch(() => {});
+                }
+            });
+        }
+
+        function initVoiceMeter() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!voiceAudioCtx) voiceAudioCtx = new AudioCtx();
+                if (voiceAudioCtx.state === 'suspended') voiceAudioCtx.resume().catch(() => {});
+
+                if (voiceMeterInterval) clearInterval(voiceMeterInterval);
+                voiceMeterInterval = setInterval(() => {
+                    if (!isInVoice || !currentRoomData || !currentUser) return;
+                    const me = currentRoomData.participants?.[currentUser.uid];
+                    let changed = false;
+
+                    Object.entries(audioAnalysers).forEach(([uid, entry]) => {
+                        const p = currentRoomData.participants?.[uid];
+                        let isTalking = false;
+                        // Hanya tampilkan indikator bicara jika peserta tsb boleh didengar oleh user ini (atau dirinya sendiri saat mic aktif)
+                        const visibleToMe = (uid === currentUser.uid)
+                            ? (computeCanSpeak(me, currentRoomData) && !voiceSelfMuted && !isListenOnly)
+                            : (p && computeCanHear(me, p, currentRoomData));
+
+                        if (visibleToMe && entry.analyser) {
+                            entry.analyser.getByteFrequencyData(entry.dataArr);
+                            let sum = 0;
+                            for (let i = 0; i < entry.dataArr.length; i++) sum += entry.dataArr[i];
+                            const avg = sum / entry.dataArr.length;
+                            isTalking = avg > 16;
+                        }
+                        if (!!speakingMap[uid] !== isTalking) {
+                            speakingMap[uid] = isTalking;
+                            changed = true;
+                        }
+                    });
+
+                    if (changed) renderVoiceBar();
+                }, 180);
+            } catch (e) { /* AudioContext opsional */ }
+        }
+
+        function attachStreamAnalyser(uid, stream) {
+            try {
+                if (!voiceAudioCtx || !stream || stream.getAudioTracks().length === 0) return;
+                if (audioAnalysers[uid]) {
+                    try { audioAnalysers[uid].source.disconnect(); } catch (e) {}
+                }
+                const source = voiceAudioCtx.createMediaStreamSource(stream);
+                const analyser = voiceAudioCtx.createAnalyser();
+                analyser.fftSize = 64;
+                source.connect(analyser);
+                audioAnalysers[uid] = {
+                    source,
+                    analyser,
+                    dataArr: new Uint8Array(analyser.frequencyBinCount)
+                };
+            } catch (e) { /* Abaikan jika gagal attach analyser */ }
+        }
+
+        function renderVoiceBar() {
+            const joinBtn = $('btn-voice-join');
+            const joinLabel = $('btn-voice-join-label');
+            const micBtn = $('btn-voice-mic');
+            const micIcon = $('btn-voice-mic-icon');
+            const micLabel = $('btn-voice-mic-label');
+            const statusBadge = $('voice-status-badge');
+            const peersStrip = $('voice-peers-strip');
+            if (!joinBtn || !currentRoomData || !currentUser) return;
+
+            const me = currentRoomData.participants?.[currentUser.uid];
+            if (!me) return;
+
+            const phase = currentRoomData.phase || 'lobby';
+            const nightTurn = currentRoomData.nightTurn || 'all_sleep';
+            const modVoiceTarget = currentRoomData.modVoiceTarget || 'all';
+            const canSpeak = computeCanSpeak(me, currentRoomData);
+
+            // 1. Tombol Gabung / Keluar Voice
+            if (isInVoice) {
+                joinBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-950/90 hover:bg-red-800 border border-red-700/70 text-red-200 text-xs font-bold transition active:scale-95';
+                joinLabel.textContent = 'Keluar Voice';
+                micBtn.classList.remove('hidden');
+                micBtn.classList.add('flex');
+            } else {
+                joinBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-bold shadow transition active:scale-95';
+                joinLabel.textContent = 'Gabung Voice';
+                micBtn.classList.add('hidden');
+                micBtn.classList.remove('flex');
+            }
+
+            // 2. Tombol Mic & Status Auto-Silent
+            if (isInVoice) {
+                if (isListenOnly) {
+                    micBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-400 text-xs font-bold';
+                    micIcon.textContent = '🎧';
+                    micLabel.textContent = 'Dengar Saja';
+                } else if (!canSpeak) {
+                    micBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-400 text-xs font-bold cursor-not-allowed';
+                    micIcon.textContent = '🔇';
+                    micLabel.textContent = phase === 'night' ? 'Auto-Silent (Malam)' : (me.muted ? 'Dibisukan' : 'Tereliminasi');
+                } else if (voiceSelfMuted) {
+                    micBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-950/80 hover:bg-amber-900 border border-amber-700 text-amber-200 text-xs font-bold transition';
+                    micIcon.textContent = '🔇';
+                    micLabel.textContent = 'Mic Muted';
+                } else {
+                    const isWolfChat = phase === 'night' && (me.role === 'werewolf' || (me.isMod && modVoiceTarget === 'werewolf'));
+                    micBtn.className = isWolfChat
+                        ? 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-600 border border-red-400 text-white text-xs font-bold shadow transition'
+                        : 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 border border-emerald-400 text-white text-xs font-bold shadow transition';
+                    micIcon.textContent = '🎤';
+                    micLabel.textContent = isWolfChat ? 'Mic WW Aktif' : 'Mic On';
+                }
+            }
+
+            // 3. Badge Konteks Routing Voice Saat Ini
+            if (phase === 'lobby') {
+                statusBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-900 border border-slate-700 text-slate-300 truncate max-w-[260px] sm:max-w-md';
+                statusBadge.textContent = '🎙️ Lobby: Semua peserta bebas ngobrol';
+            } else if (phase === 'day') {
+                statusBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-950/70 border border-amber-700/60 text-amber-200 truncate max-w-[260px] sm:max-w-md';
+                statusBadge.textContent = '☀️ Mode Siang: Semua warga hidup bisa ngobrol';
+            } else {
+                // Fase Malam
+                if (me.isMod) {
+                    if ((nightTurn === 'werewolf' || nightTurn === 'free') && modVoiceTarget === 'werewolf') {
+                        statusBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-950/90 border border-red-600 text-red-200 truncate max-w-[260px] sm:max-w-md';
+                        statusBadge.textContent = '🐺 WW Turn: Suara Mod & WW rahasia (Villager tidak dengar)';
+                    } else {
+                        statusBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-950/80 border border-amber-600 text-amber-200 truncate max-w-[260px] sm:max-w-md';
+                        statusBadge.textContent = '📢 Malam: Suara Moderator terdengar oleh semua pemain';
+                    }
+                } else if (me.role === 'werewolf' && me.alive && (nightTurn === 'werewolf' || nightTurn === 'free')) {
+                    statusBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-950/90 border border-red-600 text-red-200 truncate max-w-[260px] sm:max-w-md';
+                    statusBadge.textContent = '🐺 Giliran WW: Ngobrol rahasia dgn sesama WW & Mod!';
+                } else {
+                    statusBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-950/80 border border-indigo-700/70 text-indigo-200 truncate max-w-[260px] sm:max-w-md';
+                    statusBadge.textContent = '🌙 Malam: Kamu Auto-Silent • Dengarkan narasi Moderator';
+                }
+            }
+
+            // 4. Strip Avatar Peserta yang Sedang Terhubung di Voice
+            const voiceUsers = Object.values(currentRoomData.participants || {}).filter(p => p.inVoice);
+            if (voiceUsers.length === 0) {
+                peersStrip.innerHTML = `<span class="text-[10px] text-slate-500">Belum ada yang di Voice</span>`;
+            } else {
+                peersStrip.innerHTML = voiceUsers.map(u => {
+                    const isTalking = !!speakingMap[u.id];
+                    const uCanSpeak = computeCanSpeak(u, currentRoomData) && !u.selfMuted;
+                    const isWolfMode = phase === 'night' && (nightTurn === 'werewolf' || nightTurn === 'free') && (u.role === 'werewolf' || (u.isMod && modVoiceTarget === 'werewolf'));
+                    // Jangan bocorkan role WW ke Villager! Hanya tunjukkan status bicara jika listener boleh dengar
+                    const canShowTalking = (u.id === currentUser.uid)
+                        ? isTalking
+                        : (isTalking && computeCanHear(me, u, currentRoomData));
+                    const talkClass = canShowTalking
+                        ? (isWolfMode ? 'voice-speaking-wolf bg-red-950/80 text-white' : 'voice-speaking bg-emerald-950/80 text-white')
+                        : 'bg-slate-900 border-slate-700 text-slate-300';
+                    const icon = u.isMod ? '🪶' : (canShowTalking ? '🔊' : (uCanSpeak && (u.id === currentUser.uid || computeCanHear(me, u, currentRoomData)) ? '🎙️' : '🔇'));
+
+                    return `
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold shrink-0 transition ${talkClass}">
+                            <span>${icon}</span>
+                            <span class="max-w-[70px] truncate">${escapeHtml(u.name)}</span>
+                        </span>
+                    `;
+                }).join('');
+            }
         }
 
         function escapeHtml(str) {
