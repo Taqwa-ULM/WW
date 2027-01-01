@@ -279,6 +279,29 @@
         </div>
     </div>
 
+    <!-- Modal Popup Pengumuman Eliminasi Global (Animasi Kartu Sobek + Info WW / Villager) -->
+    <div id="elim-announce-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-[85] hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-gradient-to-b from-slate-900 via-slate-950 to-red-950/60 border-2 border-red-700/70 rounded-3xl max-w-md w-full p-6 shadow-[0_0_60px_rgba(220,38,38,0.45)] text-center relative overflow-hidden">
+            <div class="absolute -top-16 left-1/2 -translate-x-1/2 w-64 h-32 bg-red-600/20 blur-3xl pointer-events-none"></div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-950/90 border border-red-700/60 text-red-300 text-[11px] font-bold uppercase tracking-widest mb-3">
+                💀 Pengumuman Desa
+            </div>
+            <h3 id="elim-modal-headline" class="font-gothic text-xl sm:text-2xl font-extrabold text-white mb-4">Pemain Tereliminasi!</h3>
+
+            <!-- Daftar Korban dengan Mini Animasi Kartu Sobek -->
+            <div id="elim-modal-victims" class="space-y-4 mb-6 max-h-[55vh] overflow-y-auto pr-1">
+                <!-- Dirender oleh JS -->
+            </div>
+
+            <p class="text-[11px] text-slate-400 mb-5">
+                Identitas role spesifik tetap dirahasiakan — hanya kubu (<strong class="text-red-300">Werewolf</strong> / <strong class="text-blue-300">Villager</strong>) yang terungkap.
+            </p>
+            <button onclick="closeElimAnnounceModal()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-bold text-sm shadow-lg transition active:scale-95">
+                Mengerti & Lanjutkan
+            </button>
+        </div>
+    </div>
+
     <!-- =====================================================================
          GLOBAL TOP NAVIGATION BAR (ELEGAN & TRANSPARAN ALA VIDEO REFERENSI)
          ===================================================================== -->
@@ -956,12 +979,42 @@
                                     <button onclick="setGamePhase('night')" class="px-3 py-2 rounded-xl bg-indigo-950 hover:bg-indigo-900 border border-indigo-700 text-indigo-200 text-xs font-bold transition">
                                         🌙 Fase Malam
                                     </button>
-                                    <button onclick="setGamePhase('day')" class="px-3 py-2 rounded-xl bg-amber-950 hover:bg-amber-900 border border-amber-700 text-amber-200 text-xs font-bold transition">
-                                        ☀️ Fase Siang
+                                    <button onclick="setGamePhase('day')" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 border border-amber-400 text-slate-950 text-xs font-extrabold shadow-lg shadow-amber-900/40 transition">
+                                        ☀️ Proses Malam & Terbit Siang
                                     </button>
                                     <button onclick="confirmResetLobby()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold transition">
                                         🔄 Reset ke Lobby
                                     </button>
+                                </div>
+                            </div>
+
+                            <!-- TOGGLE PENGUMUMAN POPUP ELIMINASI (MODE ONLINE ON vs OFFLINE NARASI OFF) -->
+                            <div class="mb-4 p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-bold text-white flex items-center gap-2">
+                                        <span>📢 Popup Eliminasi Otomatis (Semua Pemain)</span>
+                                        <span id="toggle-announce-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-950 text-emerald-300 border border-emerald-700/60">ON • ONLINE</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                                        <strong>ON:</strong> Tampilkan popup kartu sobek (info WW/Villager saja) ke semua pemain. <strong>OFF:</strong> Khusus main offline agar Moderator bisa bernarasi sendiri.
+                                    </p>
+                                </div>
+                                <button id="btn-toggle-announce" onclick="toggleAutoAnnounce()" type="button"
+                                    class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-emerald-600 transition-colors duration-200 focus:outline-none">
+                                    <span id="toggle-announce-knob" class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-5"></span>
+                                </button>
+                            </div>
+
+                            <!-- PANEL MONITORING AKSI MALAM REALTIME (Hanya muncul saat Fase Malam) -->
+                            <div id="mod-night-actions-panel" class="hidden mb-4 p-4 rounded-xl bg-indigo-950/35 border border-indigo-700/50 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <h4 class="font-gothic text-xs sm:text-sm font-bold text-indigo-300 flex items-center gap-1.5">
+                                        <span>🌙</span> Pantauan Aksi Malam Realtime
+                                    </h4>
+                                    <span class="text-[10px] text-indigo-300/80 bg-indigo-950 px-2 py-0.5 rounded-full border border-indigo-800">Auto-proses saat klik Terbit Siang</span>
+                                </div>
+                                <div id="mod-night-actions-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                    <!-- Dirender oleh JS -->
                                 </div>
                             </div>
 
@@ -1022,6 +1075,11 @@
                          KONTEN KHUSUS PEMAIN (UNLIMITED + ANIMASI KARTU SOBEK)
                          ====================================================== -->
                     <div id="player-panel" class="hidden space-y-6">
+
+                        <!-- PANEL AKSI ROLE INTERAKTIF (SEER, WEREWOLF, WITCH, BODYGUARD, HUNTER, DLL) -->
+                        <div id="player-action-panel" class="hidden rounded-2xl p-4 sm:p-5 border border-indigo-600/60 bg-gradient-to-br from-slate-900 via-indigo-950/40 to-slate-950 shadow-xl space-y-3">
+                            <!-- Dirender dinamis sesuai role & fase oleh JS -->
+                        </div>
                         
                         <div id="player-card-area" class="flex flex-col items-center justify-center py-2">
                             <!-- Placeholder Lobby -->
@@ -1543,6 +1601,7 @@
         let lastKnownPhase = null;
         let lastKnownAlive = true;
         let lastChatCount = 0;
+        let lastSeenElimEventId = null;
 
         const $ = (id) => document.getElementById(id);
 
@@ -2067,6 +2126,12 @@
                     phase: 'lobby',
                     round: 1,
                     createdAt: Date.now(),
+                    autoAnnounceElimination: true,
+                    wolvesSickRound: null,
+                    nightActions: {},
+                    usedAbilities: { witchSave: {}, witchKill: {} },
+                    pendingHunterShot: null,
+                    lastEliminationEvent: null,
                     deck: initialDeck,
                     participants: {
                         [currentUser.uid]: {
@@ -2252,6 +2317,7 @@
             isCardFlipped = false;
             lastKnownPhase = null;
             lastKnownAlive = true;
+            lastSeenElimEventId = null;
             activeChatChannel = 'public';
 
             $('view-landing').classList.add('hidden');
@@ -2273,6 +2339,10 @@
                         showToast("Kamu telah keluar atau dikeluarkan dari room.", "warn");
                         leaveRoomLocal();
                         return;
+                    }
+                    // Tandai event lama saat baru pertama masuk agar tidak langsung muncul popup lama
+                    if (lastSeenElimEventId === null && data.lastEliminationEvent?.id) {
+                        lastSeenElimEventId = data.lastEliminationEvent.id;
                     }
                     currentRoomData = data;
                     renderRoomUI();
@@ -2400,6 +2470,86 @@
         };
 
         /* =================================================================
+           6B. POPUP PENGUMUMAN ELIMINASI GLOBAL (INFO WW / VILLAGER SAJA)
+           ================================================================= */
+        function getPublicFaction(roleId) {
+            // Sesuai permintaan: sembunyikan role spesifik, tampilkan hanya WEREWOLF atau VILLAGER
+            return roleId === 'werewolf' ? 'WEREWOLF' : 'VILLAGER';
+        }
+
+        function showEliminationPopup(eventData) {
+            if (!eventData || !Array.isArray(eventData.victims) || eventData.victims.length === 0) return;
+
+            const headline = eventData.victims.length === 1
+                ? `${eventData.victims[0].name} Tereliminasi!`
+                : `${eventData.victims.length} Pemain Tereliminasi!`;
+            $('elim-modal-headline').textContent = headline;
+
+            $('elim-modal-victims').innerHTML = eventData.victims.map(v => {
+                const isWolf = v.faction === 'WEREWOLF';
+                const badgeClass = isWolf
+                    ? 'bg-red-900/90 text-red-100 border-red-500'
+                    : 'bg-blue-900/90 text-blue-100 border-blue-500';
+                const cardTopBg = isWolf ? 'from-red-950 via-slate-900 to-red-900/60' : 'from-blue-950 via-slate-900 to-indigo-900/60';
+                const icon = isWolf ? '🐺' : '🏘️';
+
+                return `
+                    <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col items-center gap-3">
+                        <!-- Mini Kartu Sobek Terbelah Dua -->
+                        <div class="torn-stage is-ripped anim-rip-shake relative w-32 h-40 select-none my-1">
+                            <div class="torn-half-top absolute inset-0 rounded-xl bg-gradient-to-br ${cardTopBg} border-2 ${isWolf ? 'border-red-600/80' : 'border-blue-600/80'} flex flex-col items-center justify-center p-2 shadow-lg">
+                                <span class="text-3xl mb-1">${icon}</span>
+                                <span class="font-gothic text-[11px] font-bold text-white truncate max-w-full">${escapeHtml(v.name)}</span>
+                            </div>
+                            <div class="torn-half-bottom absolute inset-0 rounded-xl bg-gradient-to-br ${cardTopBg} border-2 ${isWolf ? 'border-red-600/80' : 'border-blue-600/80'} flex flex-col items-end justify-end p-2 shadow-lg">
+                                <span class="w-full text-center font-gothic text-[10px] font-extrabold tracking-widest ${isWolf ? 'text-red-300' : 'text-blue-300'}">${v.faction}</span>
+                            </div>
+                            <svg viewBox="0 0 128 160" class="absolute inset-0 w-full h-full pointer-events-none z-20">
+                                <path d="M-4 86 L24 91 L40 74 L56 84 L74 64 L90 74 L106 56 L132 58"
+                                    fill="none" stroke="#fca5a5" stroke-width="3" stroke-linecap="round" class="slash-line-anim"/>
+                            </svg>
+                            <div class="eliminated-stamp absolute top-1/2 left-1/2 z-30 pointer-events-none">
+                                <span class="px-2 py-0.5 rounded border-2 border-red-500 bg-red-950/95 font-gothic font-black text-[10px] tracking-widest text-red-200">MATI</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="text-sm font-bold text-white">${escapeHtml(v.name)}</div>
+                            <div class="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-extrabold tracking-wider ${badgeClass}">
+                                ${icon} Tereliminasi sebagai ${v.faction}
+                            </div>
+                            ${v.cause ? `<div class="text-[11px] text-slate-400 mt-1">${escapeHtml(v.cause)}</div>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            playChime('rip');
+            $('elim-announce-modal').classList.remove('hidden');
+            $('elim-announce-modal').classList.add('flex');
+        }
+
+        window.closeElimAnnounceModal = function() {
+            $('elim-announce-modal').classList.add('hidden');
+            $('elim-announce-modal').classList.remove('flex');
+        };
+
+        window.toggleAutoAnnounce = async function() {
+            if (!currentRoomCode || !currentRoomData || !db) return;
+            const current = currentRoomData.autoAnnounceElimination !== false;
+            const next = !current;
+            try {
+                await updateDoc(getRoomDocRef(currentRoomCode), { autoAnnounceElimination: next });
+                showToast(
+                    next
+                        ? 'Popup Eliminasi Otomatis: ON (Mode Online)'
+                        : 'Popup Eliminasi Otomatis: OFF (Mode Narasi Offline)',
+                    'info'
+                );
+            } catch (e) { console.error(e); }
+        };
+
+        /* =================================================================
            7. RENDERING UI ROOM (MODERATOR & PEMAIN)
            ================================================================= */
         function renderRoomUI() {
@@ -2410,6 +2560,15 @@
             const allParticipants = Object.values(currentRoomData.participants).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
             const players = allParticipants.filter(p => !p.isMod);
             const mods = allParticipants.filter(p => p.isMod);
+
+            // Cek apakah ada Event Eliminasi baru untuk ditampilkan sebagai Popup (jika mode ON)
+            const elimEv = currentRoomData.lastEliminationEvent;
+            if (elimEv && elimEv.id && elimEv.id !== lastSeenElimEventId) {
+                lastSeenElimEventId = elimEv.id;
+                if (currentRoomData.autoAnnounceElimination !== false) {
+                    showEliminationPopup(elimEv);
+                }
+            }
 
             // Deteksi perubahan fase
             if (lastKnownPhase && lastKnownPhase !== currentRoomData.phase) {
@@ -2480,10 +2639,75 @@
 
         function renderModeratorPanel(players, mods) {
             const isLobby = currentRoomData.phase === 'lobby';
+            const isNight = currentRoomData.phase === 'night';
             const deck = currentRoomData.deck || {};
 
             $('mod-deck-builder').classList.toggle('hidden', !isLobby);
             $('mod-phase-controls').classList.toggle('hidden', isLobby);
+            $('mod-night-actions-panel').classList.toggle('hidden', !isNight);
+
+            // Sync UI Toggle Auto Announce (ON / OFF)
+            const announceOn = currentRoomData.autoAnnounceElimination !== false;
+            const toggleBtn = $('btn-toggle-announce');
+            const toggleKnob = $('toggle-announce-knob');
+            const toggleBadge = $('toggle-announce-badge');
+            if (toggleBtn && toggleKnob && toggleBadge) {
+                toggleBtn.className = `relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${announceOn ? 'bg-emerald-600' : 'bg-slate-700'}`;
+                toggleKnob.className = `pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ${announceOn ? 'translate-x-5' : 'translate-x-0'}`;
+                toggleBadge.textContent = announceOn ? 'ON • ONLINE' : 'OFF • NARASI OFFLINE';
+                toggleBadge.className = announceOn
+                    ? 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-950 text-emerald-300 border border-emerald-700/60'
+                    : 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-800 text-slate-300 border border-slate-600';
+            }
+
+            // Render Pantauan Aksi Malam Realtime untuk Moderator
+            if (isNight) {
+                const na = currentRoomData.nightActions || {};
+                const getName = (uid) => currentRoomData.participants?.[uid]?.name || '—';
+                const wolfVotes = na.wolfVotes || {};
+                const wolfEntries = Object.entries(wolfVotes).map(([wId, tId]) => `${escapeHtml(getName(wId))} → <strong class="text-red-300">${escapeHtml(getName(tId))}</strong>`);
+                const wolvesSick = currentRoomData.wolvesSickRound === (currentRoomData.round || 1);
+
+                const seerEntries = Object.entries(na.seerChecks || {}).map(([sId, info]) =>
+                    `${escapeHtml(getName(sId))} menerawang <strong>${escapeHtml(getName(info.targetId))}</strong> (${info.result})`
+                );
+                const bgEntries = Object.entries(na.bodyguardTarget || {}).map(([bId, tId]) =>
+                    `${escapeHtml(getName(bId))} melindungi <strong class="text-purple-300">${escapeHtml(getName(tId))}</strong>`
+                );
+                const witchLogs = [];
+                if (na.witchSave) witchLogs.push(`<span class="text-emerald-300">🧪 Menyelamatkan korban WW</span>`);
+                if (na.witchKillTarget) witchLogs.push(`<span class="text-rose-300">☠️ Meracun <strong>${escapeHtml(getName(na.witchKillTarget))}</strong></span>`);
+
+                const spellLog = na.spellcasterTarget ? `🤫 Membisukan <strong>${escapeHtml(getName(na.spellcasterTarget))}</strong>` : 'Belum memilih';
+                const cupidLog = Array.isArray(na.cupidTargets) && na.cupidTargets.length === 2
+                    ? `💘 Mengikat <strong>${escapeHtml(getName(na.cupidTargets[0]))}</strong> & <strong>${escapeHtml(getName(na.cupidTargets[1]))}</strong>`
+                    : ((currentRoomData.round || 1) === 1 ? 'Belum memilih' : 'Sudah selesai di Malam #1');
+
+                $('mod-night-actions-list').innerHTML = `
+                    <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                        <div class="text-[10px] font-bold uppercase text-red-400 mb-1">🐺 Pilihan Werewolf</div>
+                        <div class="text-slate-200">${wolvesSick ? '<span class="text-amber-300">🦠 Sakit (Diseased) — Tidak bisa makan malam ini</span>' : (wolfEntries.length ? wolfEntries.join('<br>') : '<span class="text-slate-500">Menunggu Werewolf memilih...</span>')}</div>
+                    </div>
+                    <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                        <div class="text-[10px] font-bold uppercase text-sky-400 mb-1">🔮 Terawangan Seer</div>
+                        <div class="text-slate-200">${seerEntries.length ? seerEntries.join('<br>') : '<span class="text-slate-500">Menunggu Seer...</span>'}</div>
+                    </div>
+                    <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                        <div class="text-[10px] font-bold uppercase text-emerald-400 mb-1">🧪 Aksi Witch & 🛡️ Bodyguard</div>
+                        <div class="text-slate-200">
+                            <div>${witchLogs.length ? witchLogs.join(' • ') : '<span class="text-slate-500">Witch: belum/tidak pakai ramuan</span>'}</div>
+                            <div class="mt-0.5">${bgEntries.length ? bgEntries.join(', ') : '<span class="text-slate-500">Bodyguard: belum memilih</span>'}</div>
+                        </div>
+                    </div>
+                    <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                        <div class="text-[10px] font-bold uppercase text-pink-400 mb-1">🤫 Spellcaster & 💘 Cupid</div>
+                        <div class="text-slate-200">
+                            <div>${spellLog}</div>
+                            <div class="mt-0.5">${cupidLog}</div>
+                        </div>
+                    </div>
+                `;
+            }
 
             if (isLobby) {
                 let totalCards = 0;
@@ -2629,6 +2853,9 @@
         function renderPlayerPanel(me, players, mods) {
             const hasRole = currentRoomData.phase !== 'lobby' && me.role && ROLES[me.role];
 
+            // Render Panel Aksi Interaktif (Aksi Malam / Tembakan Terakhir Hunter)
+            renderPlayerActionPanel(me, players);
+
             if (!hasRole) {
                 $('player-waiting-card').classList.remove('hidden');
                 $('player-secret-card-wrapper').classList.add('hidden');
@@ -2724,17 +2951,398 @@
         };
 
         /* =================================================================
+           7B. PANEL AKSI INTERAKTIF PEMAIN (SEER, WW, WITCH, BG, HUNTER, DLL)
+           ================================================================= */
+        function getConsensusWolfTarget(wolfVotes) {
+            const counts = {};
+            Object.values(wolfVotes || {}).forEach(tId => {
+                if (tId) counts[tId] = (counts[tId] || 0) + 1;
+            });
+            let bestTarget = null;
+            let bestCount = 0;
+            Object.entries(counts).forEach(([tId, c]) => {
+                if (c > bestCount) { bestCount = c; bestTarget = tId; }
+            });
+            return bestTarget;
+        }
+
+        function renderPlayerActionPanel(me, players) {
+            const panel = $('player-action-panel');
+            if (!panel) return;
+
+            const phase = currentRoomData.phase;
+            const round = currentRoomData.round || 1;
+            const na = currentRoomData.nightActions || {};
+            const used = currentRoomData.usedAbilities || { witchSave: {}, witchKill: {} };
+            const alivePlayers = players.filter(p => p.alive);
+            const otherAlive = alivePlayers.filter(p => p.id !== me.id);
+
+            // 1. PRIORITAS: Tembakan Terakhir HUNTER jika dia baru tereliminasi!
+            if (currentRoomData.pendingHunterShot && currentRoomData.pendingHunterShot.hunterId === me.id) {
+                panel.classList.remove('hidden');
+                panel.innerHTML = `
+                    <div class="flex items-center gap-2 text-amber-400 font-gothic font-bold text-base">
+                        <span>🏹</span> Tembakan Terakhir Hunter!
+                    </div>
+                    <p class="text-xs text-slate-300">Kamu telah tereliminasi! Pilih 1 pemain lain yang masih hidup untuk langsung ikut tereliminasi bersamamu:</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+                        ${otherAlive.map(p => `
+                            <button onclick="submitHunterShot('${p.id}')" class="px-3 py-2.5 rounded-xl bg-red-950/70 hover:bg-red-700 border border-red-700/70 text-white text-xs font-bold transition text-left truncate">
+                                🎯 ${escapeHtml(p.name)}
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+                return;
+            }
+
+            // Hanya role malam tertentu yang aktif saat Fase Malam & masih hidup
+            if (phase !== 'night' || !me.alive || !me.role) {
+                panel.classList.add('hidden');
+                panel.innerHTML = '';
+                return;
+            }
+
+            const role = me.role;
+
+            // 2. WEREWOLF: Pilih target untuk dimakan malam ini
+            if (role === 'werewolf') {
+                const wolvesSick = currentRoomData.wolvesSickRound === round;
+                const myVote = na.wolfVotes?.[me.id] || null;
+                const targets = alivePlayers.filter(p => p.role !== 'werewolf');
+                panel.classList.remove('hidden');
+                panel.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="font-gothic font-bold text-sm sm:text-base text-red-400">🐺 Aksi Malam Werewolf — Pilih Mangsa</div>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-red-950 text-red-300 border border-red-800">Malam #${round}</span>
+                    </div>
+                    ${wolvesSick ? `
+                        <div class="p-3 rounded-xl bg-amber-950/50 border border-amber-700/60 text-xs text-amber-200">
+                            🦠 Kalian terkena penyakit dari <strong>Diseased</strong> kemarin malam! Malam ini Werewolf tidak bisa memakan siapa pun.
+                        </div>
+                    ` : `
+                        <p class="text-xs text-slate-300">Pilih 1 warga untuk dimakan malam ini. Korban akan otomatis tereliminasi saat Moderator menekan <strong>Terbit Siang</strong>.</p>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            ${targets.map(p => {
+                                const selected = myVote === p.id;
+                                const voterCount = Object.values(na.wolfVotes || {}).filter(v => v === p.id).length;
+                                return `
+                                    <button onclick="submitNightAction('wolfVote', '${p.id}')" class="px-3 py-2.5 rounded-xl border text-xs font-bold transition flex items-center justify-between gap-1 ${selected ? 'bg-red-700 border-red-400 text-white shadow-lg' : 'bg-slate-950/80 hover:bg-red-950/60 border-slate-700 text-slate-200'}">
+                                        <span class="truncate">🩸 ${escapeHtml(p.name)}</span>
+                                        ${voterCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-black/40 text-[10px]">${voterCount}</span>` : ''}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    `}
+                `;
+                return;
+            }
+
+            // 3. SEER: Pilih 1 pemain & langsung muncul hasil WEREWOLF / VILLAGER!
+            if (role === 'seer') {
+                const myCheck = na.seerChecks?.[me.id] || null;
+                panel.classList.remove('hidden');
+                if (myCheck) {
+                    const targetName = currentRoomData.participants?.[myCheck.targetId]?.name || 'Pemain';
+                    const isWolf = myCheck.result === 'WEREWOLF';
+                    panel.innerHTML = `
+                        <div class="font-gothic font-bold text-sm sm:text-base text-sky-400">🔮 Hasil Terawangan Seer (Malam #${round})</div>
+                        <div class="p-4 rounded-2xl border ${isWolf ? 'bg-red-950/60 border-red-600' : 'bg-blue-950/60 border-blue-600'} text-center">
+                            <div class="text-xs text-slate-300">Aura dari <strong class="text-white">${escapeHtml(targetName)}</strong> terlihat sebagai:</div>
+                            <div class="mt-2 font-gothic text-2xl font-extrabold tracking-widest ${isWolf ? 'text-red-300' : 'text-sky-300'}">
+                                ${isWolf ? '🐺 WEREWOLF' : '🏘️ VILLAGER'}
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-400">Kamu sudah menggunakan terawangan untuk malam ini. Tunggu Moderator menerbitkan siang.</p>
+                    `;
+                } else {
+                    panel.innerHTML = `
+                        <div class="font-gothic font-bold text-sm sm:text-base text-sky-400">🔮 Aksi Malam Seer — Terawang Pemain</div>
+                        <p class="text-xs text-slate-300">Pilih 1 pemain untuk langsung mengetahui apakah dia <strong>Werewolf</strong> atau <strong>Villager</strong> (1x per malam):</p>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            ${otherAlive.map(p => `
+                                <button onclick="submitNightAction('seerCheck', '${p.id}')" class="px-3 py-2.5 rounded-xl bg-slate-950/80 hover:bg-sky-900/70 border border-slate-700 hover:border-sky-400 text-slate-200 text-xs font-bold transition truncate text-left">
+                                    👁️ ${escapeHtml(p.name)}
+                                </button>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+                return;
+            }
+
+            // 4. BODYGUARD: Pilih 1 pemain untuk dilindungi malam ini
+            if (role === 'bodyguard') {
+                const myTarget = na.bodyguardTarget?.[me.id] || null;
+                panel.classList.remove('hidden');
+                panel.innerHTML = `
+                    <div class="font-gothic font-bold text-sm sm:text-base text-purple-400">🛡️ Aksi Malam Bodyguard — Lindungi Pemain</div>
+                    <p class="text-xs text-slate-300">Pilih 1 pemain yang kebal dari serangan Werewolf malam ini:</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        ${alivePlayers.map(p => {
+                            const selected = myTarget === p.id;
+                            return `
+                                <button onclick="submitNightAction('bodyguard', '${p.id}')" class="px-3 py-2.5 rounded-xl border text-xs font-bold transition truncate text-left ${selected ? 'bg-purple-700 border-purple-400 text-white shadow-lg' : 'bg-slate-950/80 hover:bg-purple-950/60 border-slate-700 text-slate-200'}">
+                                    🛡️ ${escapeHtml(p.name)} ${p.id === me.id ? '(Diri Sendiri)' : ''}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                return;
+            }
+
+            // 5. WITCH: Lihat korban Werewolf & pilih Ramuan Selamatkan / Racun (masing-masing 1x per game)
+            if (role === 'witch') {
+                const saveUsedBefore = !!used.witchSave?.[me.id];
+                const killUsedBefore = !!used.witchKill?.[me.id];
+                const wolvesSick = currentRoomData.wolvesSickRound === round;
+                const wolfTargetId = wolvesSick ? null : getConsensusWolfTarget(na.wolfVotes);
+                const wolfTargetName = wolfTargetId ? (currentRoomData.participants?.[wolfTargetId]?.name || 'Seseorang') : null;
+
+                panel.classList.remove('hidden');
+                panel.innerHTML = `
+                    <div class="font-gothic font-bold text-sm sm:text-base text-emerald-400">🧪 Aksi Malam Witch — Ramuan Sihir</div>
+                    <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 text-xs space-y-2">
+                        <div class="text-slate-300">
+                            Target Werewolf malam ini: ${wolfTargetName ? `<strong class="text-red-400">${escapeHtml(wolfTargetName)}</strong>` : '<span class="text-slate-500">Belum ada / Werewolf belum memilih</span>'}
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="submitNightAction('witchSave', true)" ${saveUsedBefore || !wolfTargetId ? 'disabled' : ''} class="px-3 py-2 rounded-xl text-xs font-bold transition border ${na.witchSave ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-700 text-emerald-200'} disabled:opacity-40 disabled:cursor-not-allowed">
+                                ${saveUsedBefore ? '🧪 Penyelamat Sudah Terpakai' : (na.witchSave ? '✅ Akan Diselamatkan Malam Ini (Klik batal)' : '🧪 Gunakan Ramuan Penyelamat (1x)')}
+                            </button>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="text-xs text-slate-300 font-semibold">☠️ Ramuan Racun (1x per game) ${killUsedBefore ? '— <span class="text-slate-500">Sudah Terpakai</span>' : ''}:</div>
+                        ${!killUsedBefore ? `
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                ${otherAlive.map(p => {
+                                    const selected = na.witchKillTarget === p.id;
+                                    return `
+                                        <button onclick="submitNightAction('witchKill', '${p.id}')" class="px-3 py-2 rounded-xl border text-xs font-bold transition truncate text-left ${selected ? 'bg-rose-700 border-rose-400 text-white' : 'bg-slate-950/80 hover:bg-rose-950/60 border-slate-700 text-slate-200'}">
+                                            ☠️ ${escapeHtml(p.name)}
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+                return;
+            }
+
+            // 6. SPELLCASTER: Pilih 1 pemain untuk dibisukan besok siang
+            if (role === 'spellcaster') {
+                const selectedId = na.spellcasterTarget || null;
+                panel.classList.remove('hidden');
+                panel.innerHTML = `
+                    <div class="font-gothic font-bold text-sm sm:text-base text-indigo-300">🤫 Aksi Malam Spellcaster — Mantra Bisu</div>
+                    <p class="text-xs text-slate-300">Pilih 1 pemain yang chat Desanya akan otomatis dibisukan saat siang tiba:</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        ${otherAlive.map(p => {
+                            const selected = selectedId === p.id;
+                            return `
+                                <button onclick="submitNightAction('spellcaster', '${p.id}')" class="px-3 py-2.5 rounded-xl border text-xs font-bold transition truncate text-left ${selected ? 'bg-indigo-600 border-indigo-300 text-white' : 'bg-slate-950/80 hover:bg-indigo-950/60 border-slate-700 text-slate-200'}">
+                                    🤫 ${escapeHtml(p.name)}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                return;
+            }
+
+            // 7. CUPID (Malam #1 saja): Pilih 2 pemain untuk saling terikat
+            if (role === 'cupid' && round === 1) {
+                const chosen = Array.isArray(na.cupidTargets) ? na.cupidTargets : [];
+                panel.classList.remove('hidden');
+                panel.innerHTML = `
+                    <div class="font-gothic font-bold text-sm sm:text-base text-pink-400">💘 Aksi Malam Pertama Cupid — Ikat 2 Pasangan</div>
+                    <p class="text-xs text-slate-300">Pilih <strong>2 pemain</strong> (${chosen.length}/2 dipilih). Jika salah satu tereliminasi, pasangannya otomatis ikut tereliminasi:</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        ${alivePlayers.map(p => {
+                            const selected = chosen.includes(p.id);
+                            return `
+                                <button onclick="submitNightAction('cupid', '${p.id}')" class="px-3 py-2.5 rounded-xl border text-xs font-bold transition truncate text-left ${selected ? 'bg-pink-700 border-pink-400 text-white' : 'bg-slate-950/80 hover:bg-pink-950/60 border-slate-700 text-slate-200'}">
+                                    💘 ${escapeHtml(p.name)}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                return;
+            }
+
+            // 8. DOPPELGÄNGER (Malam #1 saja): Pilih 1 pemain untuk ditiru rolenya jika dia mati
+            if (role === 'doppelganger' && round === 1) {
+                const chosen = na.doppelTargets?.[me.id] || null;
+                panel.classList.remove('hidden');
+                panel.innerHTML = `
+                    <div class="font-gothic font-bold text-sm sm:text-base text-purple-300">🪞 Aksi Malam Pertama Doppelgänger</div>
+                    <p class="text-xs text-slate-300">Pilih 1 pemain. Jika pemain tersebut tereliminasi, kamu otomatis berubah menjadi rolenya:</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        ${otherAlive.map(p => {
+                            const selected = chosen === p.id;
+                            return `
+                                <button onclick="submitNightAction('doppelganger', '${p.id}')" class="px-3 py-2.5 rounded-xl border text-xs font-bold transition truncate text-left ${selected ? 'bg-purple-700 border-purple-400 text-white' : 'bg-slate-950/80 hover:bg-purple-950/60 border-slate-700 text-slate-200'}">
+                                    🪞 ${escapeHtml(p.name)}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                return;
+            }
+
+            // Role lain yang tidak punya aksi malam aktif
+            panel.classList.add('hidden');
+            panel.innerHTML = '';
+        }
+
+        window.submitNightAction = async function(actionType, targetId) {
+            if (!currentRoomCode || !currentRoomData || !currentUser || !db) return;
+            const me = currentRoomData.participants?.[currentUser.uid];
+            if (!me || !me.alive || currentRoomData.phase !== 'night') return;
+
+            const ref = getRoomDocRef(currentRoomCode);
+            const na = currentRoomData.nightActions || {};
+
+            try {
+                if (actionType === 'wolfVote') {
+                    await updateDoc(ref, { [`nightActions.wolfVotes.${me.id}`]: targetId });
+                    showToast('Target Werewolf dicatat!', 'info');
+                } else if (actionType === 'seerCheck') {
+                    if (na.seerChecks?.[me.id]) return; // Sudah terawang malam ini
+                    const target = currentRoomData.participants?.[targetId];
+                    if (!target) return;
+                    // Aturan resmi: Lycan tampak sebagai WEREWOLF bagi Seer!
+                    const result = (target.role === 'werewolf' || target.role === 'lycan') ? 'WEREWOLF' : 'VILLAGER';
+                    await updateDoc(ref, {
+                        [`nightActions.seerChecks.${me.id}`]: { targetId, result }
+                    });
+                    playChime('ping');
+                } else if (actionType === 'bodyguard') {
+                    await updateDoc(ref, { [`nightActions.bodyguardTarget.${me.id}`]: targetId });
+                    showToast('Target perlindungan Bodyguard dipilih!', 'success');
+                } else if (actionType === 'witchSave') {
+                    const nextVal = !na.witchSave;
+                    await updateDoc(ref, {
+                        'nightActions.witchSave': nextVal,
+                        'nightActions.witchSaveBy': nextVal ? me.id : null
+                    });
+                    showToast(nextVal ? 'Ramuan Penyelamat disiapkan!' : 'Ramuan Penyelamat dibatalkan.', 'info');
+                } else if (actionType === 'witchKill') {
+                    const nextTarget = na.witchKillTarget === targetId ? null : targetId;
+                    await updateDoc(ref, {
+                        'nightActions.witchKillTarget': nextTarget,
+                        'nightActions.witchKillBy': nextTarget ? me.id : null
+                    });
+                    showToast(nextTarget ? 'Target Ramuan Racun dipilih!' : 'Racun dibatalkan.', 'warn');
+                } else if (actionType === 'spellcaster') {
+                    await updateDoc(ref, { 'nightActions.spellcasterTarget': targetId });
+                    showToast('Target mantra bisu dipilih!', 'info');
+                } else if (actionType === 'cupid') {
+                    let list = Array.isArray(na.cupidTargets) ? [...na.cupidTargets] : [];
+                    if (list.includes(targetId)) {
+                        list = list.filter(id => id !== targetId);
+                    } else {
+                        if (list.length >= 2) list.shift();
+                        list.push(targetId);
+                    }
+                    await updateDoc(ref, { 'nightActions.cupidTargets': list });
+                } else if (actionType === 'doppelganger') {
+                    await updateDoc(ref, {
+                        [`nightActions.doppelTargets.${me.id}`]: targetId,
+                        [`participants.${me.id}.doppelTargetId`]: targetId
+                    });
+                    showToast('Target Doppelgänger dikunci!', 'info');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal menyimpan aksi malam.', 'error');
+            }
+        };
+
+        window.submitHunterShot = async function(targetId) {
+            if (!currentRoomCode || !currentRoomData || !currentUser || !db) return;
+            const pending = currentRoomData.pendingHunterShot;
+            if (!pending || pending.hunterId !== currentUser.uid) return;
+            const target = currentRoomData.participants?.[targetId];
+            if (!target || !target.alive) return;
+
+            try {
+                const updates = {
+                    [`participants.${targetId}.alive`]: false,
+                    pendingHunterShot: null
+                };
+                const victims = [{
+                    id: targetId,
+                    name: target.name,
+                    faction: getPublicFaction(target.role),
+                    cause: `🏹 Tertembak oleh Hunter (${pending.hunterName})`
+                }];
+
+                // Cek jika korban tembakan Hunter terikat Cupid
+                if (target.linked) {
+                    Object.values(currentRoomData.participants || {}).forEach(p => {
+                        if (p.id !== targetId && p.linked && p.alive) {
+                            updates[`participants.${p.id}.alive`] = false;
+                            victims.push({
+                                id: p.id,
+                                name: p.name,
+                                faction: getPublicFaction(p.role),
+                                cause: '💘 Ikut tereliminasi karena ikatan Cupid'
+                            });
+                        }
+                    });
+                }
+
+                // Cek Doppelgänger jika targetnya mati
+                applyDoppelgangerCopy(updates, victims.map(v => v.id));
+
+                updates.lastEliminationEvent = {
+                    id: Date.now(),
+                    round: currentRoomData.round || 1,
+                    victims
+                };
+
+                await updateDoc(getRoomDocRef(currentRoomCode), updates);
+                const names = victims.map(v => `${v.name} (${v.faction})`).join(', ');
+                await postSystemChat(currentRoomCode, `🏹 Tembakan terakhir Hunter! Tereliminasi: ${names}.`);
+            } catch (e) {
+                console.error(e);
+                showToast('Gagal menembak target.', 'error');
+            }
+        };
+
+        function applyDoppelgangerCopy(updates, newlyDeadIds) {
+            const participants = currentRoomData.participants || {};
+            Object.values(participants).forEach(p => {
+                if (p.role === 'doppelganger' && p.alive && p.doppelTargetId && newlyDeadIds.includes(p.doppelTargetId)) {
+                    const deadTarget = participants[p.doppelTargetId];
+                    if (deadTarget && deadTarget.role) {
+                        updates[`participants.${p.id}.role`] = deadTarget.role;
+                    }
+                }
+            });
+        }
+
+        /* =================================================================
            8. AKSI MODERATOR (DECK, PRESET DINAMIS UNLIMITED, DEAL, FASE)
            ================================================================= */
         window.updateDeckCount = async function(roleId, delta) {
             if (!currentRoomCode || !currentRoomData || !db) return;
             const current = currentRoomData.deck?.[roleId] || 0;
-            const max = ROLES[roleId].maxCount;
+            const max = ROLES[roleId]?.maxCount || 50;
             const next = Math.max(0, Math.min(max, current + delta));
             if (next === current) return;
 
             try {
-                await updateDoc(getRoomDocRef(currentRoomCode), { [`deck.${roleId}`]: next });
+                await updateDoc(getRoomDocRef(currentRoomCode), {
+                    [`deck.${roleId}`]: next
+                });
             } catch (e) {
                 console.error(e);
                 showToast("Gagal mengubah jumlah kartu.", "error");
@@ -2750,7 +3358,6 @@
             } catch (e) { console.error(e); }
         };
 
-        // Preset otomatis berskala untuk jumlah pemain berapa pun (1 sampai 50+!)
         window.autoPresetDeck = async function() {
             if (!currentRoomCode || !currentRoomData || !db) return;
             const players = Object.values(currentRoomData.participants || {}).filter(p => !p.isMod);
@@ -2763,9 +3370,10 @@
             const preset = {};
             ROLE_ORDER.forEach(r => preset[r] = 0);
 
-            if (n <= 2) {
+            if (n === 1) {
                 preset.werewolf = 1;
-                preset.villager = n - 1;
+            } else if (n === 2) {
+                preset.werewolf = 1; preset.villager = 1;
             } else if (n === 3) {
                 preset.werewolf = 1; preset.seer = 1; preset.villager = 1;
             } else if (n === 4) {
@@ -2781,22 +3389,32 @@
             } else if (n === 9) {
                 preset.werewolf = 2; preset.seer = 1; preset.witch = 1; preset.bodyguard = 1; preset.hunter = 1; preset.spellcaster = 1; preset.villager = 2;
             } else {
-                // Skala otomatis untuk 10 sampai puluhan pemain
-                const wolves = Math.max(3, Math.floor(n / 3.5));
+                // Skala dinamis untuk 10 pemain hingga puluhan pemain (unlimited)
+                const wolves = Math.min(ROLES.werewolf.maxCount, Math.max(2, Math.floor(n / 3.5)));
                 preset.werewolf = wolves;
                 preset.seer = 1;
                 preset.witch = 1;
                 preset.bodyguard = 1;
                 preset.hunter = 1;
-                if (n >= 10) preset.cupid = 1;
-                if (n >= 11) preset.tanner = 1;
-                if (n >= 12) preset.diseased = 1;
-                if (n >= 13) preset.lycan = 1;
-                if (n >= 14) preset.spellcaster = 1;
-                if (n >= 15) preset.doppelganger = 1;
+                if (n >= 10) { preset.cupid = 1; preset.tanner = 1; }
+                if (n >= 12) { preset.diseased = 1; preset.lycan = 1; }
+                if (n >= 14) { preset.spellcaster = 1; preset.doppelganger = 1; }
 
-                const used = Object.values(preset).reduce((a, b) => a + b, 0);
-                preset.villager = Math.max(0, n - used);
+                const assigned = Object.values(preset).reduce((a, b) => a + b, 0);
+                const remaining = n - assigned;
+                if (remaining > 0) {
+                    preset.villager = Math.min(ROLES.villager.maxCount, remaining);
+                    const stillLeft = remaining - preset.villager;
+                    if (stillLeft > 0) preset.werewolf = Math.min(ROLES.werewolf.maxCount, preset.werewolf + stillLeft);
+                } else if (remaining < 0) {
+                    // Kurangi role opsional jika jumlah kartu melebihi pemain
+                    const trimOrder = ['doppelganger', 'spellcaster', 'lycan', 'diseased', 'tanner', 'cupid'];
+                    let excess = -remaining;
+                    for (const key of trimOrder) {
+                        if (excess <= 0) break;
+                        if (preset[key] > 0) { preset[key]--; excess--; }
+                    }
+                }
             }
 
             try {
@@ -2821,18 +3439,27 @@
                 return;
             }
 
-            // Fisher-Yates Shuffle
+            // Acak kartu secara adil (Fisher-Yates Shuffle)
             for (let i = rolePool.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [rolePool[i], rolePool[j]] = [rolePool[j], rolePool[i]];
             }
 
-            const updates = { phase: 'night', round: 1 };
+            const updates = {
+                phase: 'night',
+                round: 1,
+                wolvesSickRound: null,
+                nightActions: {},
+                usedAbilities: { witchSave: {}, witchKill: {} },
+                pendingHunterShot: null,
+                lastEliminationEvent: null
+            };
             players.forEach((p, idx) => {
                 updates[`participants.${p.id}.role`] = rolePool[idx];
                 updates[`participants.${p.id}.alive`] = true;
                 updates[`participants.${p.id}.muted`] = false;
                 updates[`participants.${p.id}.linked`] = false;
+                updates[`participants.${p.id}.doppelTargetId`] = null;
             });
 
             try {
@@ -2847,13 +3474,145 @@
 
         window.setGamePhase = async function(newPhase) {
             if (!currentRoomCode || !currentRoomData || !db) return;
-            let nextRound = currentRoomData.round || 1;
-            if (newPhase === 'night' && currentRoomData.phase === 'day') nextRound += 1;
+            const currentPhase = currentRoomData.phase;
+            const currentRound = currentRoomData.round || 1;
 
             try {
-                await updateDoc(getRoomDocRef(currentRoomCode), { phase: newPhase, round: nextRound });
+                // Jika berpindah dari MALAM -> SIANG: OTOMATIS PROSES SEMUA AKSI MALAM!
+                if (newPhase === 'day' && currentPhase === 'night') {
+                    const na = currentRoomData.nightActions || {};
+                    const participants = currentRoomData.participants || {};
+                    const updates = {
+                        phase: 'day',
+                        round: currentRound,
+                        nightActions: {}
+                    };
+
+                    // 1. Reset status mute kemarin, lalu terapkan target Spellcaster malam ini
+                    Object.values(participants).forEach(p => {
+                        if (!p.isMod) updates[`participants.${p.id}.muted`] = false;
+                    });
+                    if (na.spellcasterTarget && participants[na.spellcasterTarget]?.alive) {
+                        updates[`participants.${na.spellcasterTarget}.muted`] = true;
+                    }
+
+                    // 2. Terapkan ikatan Cupid (Malam #1)
+                    if (currentRound === 1 && Array.isArray(na.cupidTargets) && na.cupidTargets.length === 2) {
+                        na.cupidTargets.forEach(cid => {
+                            if (participants[cid]) updates[`participants.${cid}.linked`] = true;
+                        });
+                    }
+
+                    // 3. Hitung korban malam (Werewolf vs Bodyguard vs Witch Save + Witch Poison)
+                    const protectedIds = new Set(Object.values(na.bodyguardTarget || {}));
+                    const wolvesSick = currentRoomData.wolvesSickRound === currentRound;
+                    const wolfTargetId = wolvesSick ? null : getConsensusWolfTarget(na.wolfVotes);
+
+                    const victimsMap = new Map();
+
+                    // Catat pemakaian ramuan Witch (1x per game)
+                    if (na.witchSave && na.witchSaveBy) {
+                        updates[`usedAbilities.witchSave.${na.witchSaveBy}`] = true;
+                    }
+                    if (na.witchKillTarget && na.witchKillBy) {
+                        updates[`usedAbilities.witchKill.${na.witchKillBy}`] = true;
+                    }
+
+                    // Cek serangan Werewolf
+                    if (wolfTargetId && participants[wolfTargetId]?.alive) {
+                        const isSavedByBG = protectedIds.has(wolfTargetId);
+                        const isSavedByWitch = !!na.witchSave;
+                        if (!isSavedByBG && !isSavedByWitch) {
+                            const victim = participants[wolfTargetId];
+                            victimsMap.set(wolfTargetId, {
+                                id: wolfTargetId,
+                                name: victim.name,
+                                faction: getPublicFaction(victim.role),
+                                cause: '🐺 Dimakan Werewolf di malam hari'
+                            });
+                            // Efek Diseased: Werewolf tidak bisa makan di malam berikutnya!
+                            if (victim.role === 'diseased') {
+                                updates.wolvesSickRound = currentRound + 1;
+                            }
+                        }
+                    }
+
+                    // Cek racun Witch
+                    if (na.witchKillTarget && participants[na.witchKillTarget]?.alive) {
+                        const wVictim = participants[na.witchKillTarget];
+                        if (!victimsMap.has(na.witchKillTarget)) {
+                            victimsMap.set(na.witchKillTarget, {
+                                id: na.witchKillTarget,
+                                name: wVictim.name,
+                                faction: getPublicFaction(wVictim.role),
+                                cause: '☠️ Terkena racun di malam hari'
+                            });
+                        }
+                    }
+
+                    // Cek efek berantai ikatan Cupid
+                    const initialDeadIds = Array.from(victimsMap.keys());
+                    initialDeadIds.forEach(dId => {
+                        const isLinked = participants[dId]?.linked || updates[`participants.${dId}.linked`];
+                        if (isLinked) {
+                            Object.values(participants).forEach(other => {
+                                const otherLinked = other.linked || updates[`participants.${other.id}.linked`];
+                                if (other.id !== dId && otherLinked && other.alive && !victimsMap.has(other.id)) {
+                                    victimsMap.set(other.id, {
+                                        id: other.id,
+                                        name: other.name,
+                                        faction: getPublicFaction(other.role),
+                                        cause: '💘 Ikut tereliminasi karena ikatan Cupid'
+                                    });
+                                }
+                            });
+                        }
+                    });
+
+                    const victims = Array.from(victimsMap.values());
+                    victims.forEach(v => {
+                        updates[`participants.${v.id}.alive`] = false;
+                        // Jika Hunter ikut mati malam ini, aktifkan Tembakan Terakhir Hunter!
+                        if (participants[v.id]?.role === 'hunter') {
+                            updates.pendingHunterShot = { hunterId: v.id, hunterName: v.name };
+                        }
+                    });
+
+                    // Cek Doppelgänger jika targetnya mati malam ini
+                    applyDoppelgangerCopy(updates, victims.map(v => v.id));
+
+                    if (victims.length > 0) {
+                        updates.lastEliminationEvent = {
+                            id: Date.now(),
+                            round: currentRound,
+                            victims
+                        };
+                    }
+
+                    await updateDoc(getRoomDocRef(currentRoomCode), updates);
+
+                    if (victims.length > 0) {
+                        const summary = currentRoomData.autoAnnounceElimination !== false
+                            ? victims.map(v => `${v.name} (${v.faction})`).join(', ')
+                            : victims.map(v => v.name).join(', ');
+                        await postSystemChat(currentRoomCode, `☀️ Matahari terbit! Siang ke-${currentRound} dimulai. Korban malam tadi: ${summary}.`);
+                    } else {
+                        await postSystemChat(currentRoomCode, `☀️ Matahari terbit! Siang ke-${currentRound} dimulai. Malam tadi damai — tidak ada warga yang tereliminasi!`);
+                    }
+                    return;
+                }
+
+                // Perpindahan ke Fase Malam (ronde berikutnya)
+                let nextRound = currentRound;
+                if (newPhase === 'night' && currentPhase === 'day') nextRound += 1;
+
+                await updateDoc(getRoomDocRef(currentRoomCode), {
+                    phase: newPhase,
+                    round: nextRound,
+                    nightActions: {}
+                });
                 const msg = newPhase === 'night'
-                    ? `🌙 Malam ke-${nextRound} tiba. Semua warga harap menutup mata.`
+                    ? `🌙 Malam ke-${nextRound} tiba. Semua warga harap menutup mata. Role malam silakan memilih target di layar masing-masing!`
                     : `☀️ Matahari terbit! Siang ke-${nextRound} dimulai. Saatnya berdiskusi!`;
                 await postSystemChat(currentRoomCode, msg);
             } catch (e) {
@@ -2869,12 +3628,21 @@
                 async () => {
                     try {
                         const players = Object.values(currentRoomData.participants || {}).filter(p => !p.isMod);
-                        const updates = { phase: 'lobby', round: 1 };
+                        const updates = {
+                            phase: 'lobby',
+                            round: 1,
+                            wolvesSickRound: null,
+                            nightActions: {},
+                            usedAbilities: { witchSave: {}, witchKill: {} },
+                            pendingHunterShot: null,
+                            lastEliminationEvent: null
+                        };
                         players.forEach(p => {
                             updates[`participants.${p.id}.role`] = null;
                             updates[`participants.${p.id}.alive`] = true;
                             updates[`participants.${p.id}.muted`] = false;
                             updates[`participants.${p.id}.linked`] = false;
+                            updates[`participants.${p.id}.doppelTargetId`] = null;
                         });
                         await updateDoc(getRoomDocRef(currentRoomCode), updates);
                         await postSystemChat(currentRoomCode, `🔄 Permainan direset ke Lobby. Sekarang bebas ganti peran atau atur kartu baru.`);
@@ -2891,13 +3659,61 @@
 
             const newVal = !target[flag];
             try {
-                await updateDoc(getRoomDocRef(currentRoomCode), {
+                const updates = {
                     [`participants.${playerId}.${flag}`]: newVal
-                });
-                if (flag === 'alive') {
-                    await postSystemChat(currentRoomCode, newVal
-                        ? `✨ ${target.name} kembali hidup di desa.`
-                        : `💀 ${target.name} telah dieliminasi dari desa.`);
+                };
+
+                if (flag === 'alive' && !newVal) {
+                    // Pemain dieliminasi manual (misal hasil voting siang)
+                    const victims = [{
+                        id: playerId,
+                        name: target.name,
+                        faction: getPublicFaction(target.role),
+                        cause: currentRoomData.phase === 'day' ? '⚖️ Tereliminasi lewat voting Desa' : '💀 Dieliminasi oleh Moderator'
+                    }];
+
+                    // Cek ikatan Cupid
+                    if (target.linked) {
+                        Object.values(currentRoomData.participants || {}).forEach(other => {
+                            if (other.id !== playerId && other.linked && other.alive) {
+                                updates[`participants.${other.id}.alive`] = false;
+                                victims.push({
+                                    id: other.id,
+                                    name: other.name,
+                                    faction: getPublicFaction(other.role),
+                                    cause: '💘 Ikut tereliminasi karena ikatan Cupid'
+                                });
+                            }
+                        });
+                    }
+
+                    // Cek Hunter
+                    victims.forEach(v => {
+                        if (currentRoomData.participants?.[v.id]?.role === 'hunter') {
+                            updates.pendingHunterShot = { hunterId: v.id, hunterName: v.name };
+                        }
+                    });
+
+                    // Cek Doppelgänger
+                    applyDoppelgangerCopy(updates, victims.map(v => v.id));
+
+                    updates.lastEliminationEvent = {
+                        id: Date.now(),
+                        round: currentRoomData.round || 1,
+                        victims
+                    };
+
+                    await updateDoc(getRoomDocRef(currentRoomCode), updates);
+                    const summary = currentRoomData.autoAnnounceElimination !== false
+                        ? victims.map(v => `${v.name} (${v.faction})`).join(', ')
+                        : victims.map(v => v.name).join(', ');
+                    await postSystemChat(currentRoomCode, `💀 Tereliminasi dari desa: ${summary}.`);
+                    return;
+                }
+
+                await updateDoc(getRoomDocRef(currentRoomCode), updates);
+                if (flag === 'alive' && newVal) {
+                    await postSystemChat(currentRoomCode, `✨ ${target.name} kembali hidup di desa.`);
                 } else if (flag === 'muted' && newVal) {
                     await postSystemChat(currentRoomCode, `🤫 ${target.name} terkena mantra bisu (Spellcaster)!`);
                 }
